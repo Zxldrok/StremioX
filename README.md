@@ -39,6 +39,8 @@ pnpm test
 pnpm build
 ```
 
+On Windows, `test.bat` provides a menu for the same checks, plus runtime validation and an isolated CLI smoke test. Runtime validation asks you to close Stremio first and never patches the installation.
+
 Runtime validation (each launches an isolated Stremio process briefly):
 
 ```powershell
