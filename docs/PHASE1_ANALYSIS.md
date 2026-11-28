@@ -94,9 +94,9 @@ No local Stremio HTML/JS asset entrypoint was found in the installed application
 
 Direct binary or resource modification is **not** planned. It would be invasive, fragile against updates, and harder to restore safely.
 
-### Spicetify analogy
+### Customization-tooling analogy
 
-The useful Spicetify pattern is procedural, not structural:
+The useful pattern is procedural, not structural:
 
 1. Back up the original state.
 2. Generate patched copies in a managed overlay.
@@ -104,7 +104,7 @@ The useful Spicetify pattern is procedural, not structural:
 4. Keep the original bytes immutable.
 5. Abort on version mismatch and restore from backup on failure.
 
-StremioX should adopt the backup/overlay/restore discipline while using Stremio's actual Qt/Node architecture rather than assuming Spotify/Electron layout.
+StremioX should adopt the backup/overlay/restore discipline while using Stremio's actual Qt/Node architecture rather than assuming an Electron-style layout.
 
 ## 6. Update and compatibility risks
 

@@ -76,7 +76,7 @@ The current `https://app.strem.io/shell-v4.4/` HTML is an AngularJS application.
 <script src="blob.js?ver=d81e11"></script>
 ```
 
-It also uses relative `images/...` assets. A practical local overlay would need to mirror or proxy `blob.js`, `blob.css`, and `images/`, then patch the HTML to add StremioX CSS/JS after those tags. This is the first confirmed Spicetify-like injection point.
+It also uses relative `images/...` assets. A practical local overlay would need to mirror or proxy `blob.js`, `blob.css`, and `images/`, then patch the HTML to add StremioX CSS/JS after those tags. This is the first confirmed injection point of this kind.
 
 ## 5. CORS / origin constraint
 

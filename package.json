@@ -2,7 +2,7 @@
   "name": "stremiox",
   "version": "0.1.0",
   "private": true,
-  "description": "Spicetify-like customization platform for official Stremio Desktop on Windows",
+  "description": "Customization toolkit for official Stremio Desktop on Windows",
   "license": "MIT",
   "packageManager": "pnpm@11.29.0",
   "engines": {

@@ -1,6 +1,6 @@
 # StremioX
 
-Spicetify-like customization tooling for the **official Stremio Desktop application on Windows**.
+Customization toolkit for the **official Stremio Desktop application on Windows**.
 
 > Phases 3–10 are complete: foundations, detection, backup/restore, `--webui-url` runtime validation, reversible launcher/shortcut patch strategies, a local UI overlay with asset cache and loopback proxy, version-aware CSS themes, and sandboxed local extensions. Marketplace, `doctor`, and update checks are **not implemented**. Only commands explicitly marked implemented below are safe to use.
 
