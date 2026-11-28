@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "id": "badge-note",
+  "name": "Badge Note",
+  "version": "1.0.0",
+  "author": "StremioX example",
+  "description": "Minimal sandboxed extension that updates the StremioX badge on UI ready.",
+  "stremioShellRange": ">=4.4.0 <=4.4.181",
+  "stremioUiBuild": "d81e11",
+  "permissions": ["badge"],
+  "entrypoint": "main.js",
+  "files": {},
+  "requires": []
+}

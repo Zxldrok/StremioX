@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "id": "violet-accent",
+  "name": "Violet Accent",
+  "version": "1.0.0",
+  "author": "StremioX example",
+  "description": "Presentation-only demo theme for the verified Stremio 4.4.181 UI build.",
+  "stremioShellRange": ">=4.4.0 <=4.4.181",
+  "stremioUiBuild": "d81e11",
+  "files": {
+    "css": ["theme.css"]
+  },
+  "requires": []
+}

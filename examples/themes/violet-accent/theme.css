@@ -1,0 +1,40 @@
+/*
+ * Violet Accent — presentation-only StremioX theme.
+ * It changes colors and spacing; it does not alter Stremio behavior.
+ */
+
+html {
+  background: linear-gradient(135deg, #080511 0%, #1b1040 42%, #4a22a0 100%) !important;
+}
+
+body {
+  background-image: linear-gradient(135deg, #080511 0%, #231354 50%, #5f2fb8 100%) !important;
+}
+
+body #topbar {
+  background: linear-gradient(90deg, rgba(16, 8, 36, 0.96), rgba(96, 48, 184, 0.94)) !important;
+}
+
+body #navbar .tab.selected .icon {
+  color: #e2c9ff !important;
+}
+
+.sidebar {
+  background-color: rgba(31, 15, 62, 0.94) !important;
+}
+
+.button-b,
+.button-s,
+.segments li.selected {
+  background-color: #7b5bf5 !important;
+}
+
+.number-picker {
+  border-color: rgba(226, 201, 255, 0.7) !important;
+}
+
+html[data-stremiox-overlay="1"] #stremiox-badge {
+  background: #9a7cff !important;
+  color: #0e0e13 !important;
+  opacity: 1 !important;
+}
