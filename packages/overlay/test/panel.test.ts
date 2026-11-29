@@ -229,6 +229,10 @@ test("injects the integrated panel while preserving customization layers", async
     assert.match(assets.js, /stremiox-launcher/);
     assert.match(assets.js, /x-stremiox-token/);
     assert.match(assets.js, /marketplace\/install/);
+    assert.match(assets.js, /shiftKey/);
+    assert.match(assets.js, /Galerie d/);
+    assert.match(assets.js, /api\('doctor'\)/);
+    assert.match(assets.js, /featured/);
     assert.match(assets.js, /window\.__PANEL_CUSTOM__/);
     assert.ok(assets.js.indexOf("stremiox-launcher") < assets.js.indexOf("__PANEL_CUSTOM__"));
   } finally {
@@ -318,6 +322,13 @@ test("serves panel APIs through the token guard and real marketplace operations"
     const about = await api(base, "about");
     assert.equal(about.status, 200, about.payload.message);
     assert.match(about.payload.data.repository, /Zxldrok\/StremioX/);
+
+    const doctor = await api(base, "doctor");
+    assert.equal(doctor.status, 200, doctor.payload.message);
+    assert.equal(doctor.payload.status, "ok");
+    assert.equal(doctor.payload.data.mode, "offline");
+    assert.ok(doctor.payload.data.checks.some((check: any) => check.id === "overlay" && check.status === "pass"));
+    assert.ok(!JSON.stringify(doctor.payload).includes(TOKEN));
 
     const addedSource = await post(base, "settings/sources/add-default");
     assert.equal(addedSource.status, 200, addedSource.payload.message);

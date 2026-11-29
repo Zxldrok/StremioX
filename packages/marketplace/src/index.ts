@@ -15,3 +15,4 @@ export * from "./install.js";
 export * from "./update.js";
 export * from "./remove.js";
 export * from "./sources.js";
+export * from "./audit.js";

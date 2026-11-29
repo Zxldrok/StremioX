@@ -8,6 +8,7 @@ import {
   STREMIOX_VERSION,
   type OperationResult,
 } from "@stremiox/core";
+import { collectDoctorReport } from "@stremiox/doctor";
 import {
   disableExtension,
   enableExtension,
@@ -360,6 +361,24 @@ export function createPanelApi(options: PanelApiOptions): {
 
     if (get && pathname === "/stremiox/api/updates") {
       return updateList(env);
+    }
+
+    if (get && pathname === "/stremiox/api/doctor") {
+      // The panel runs diagnostics locally; it never downloads a release or
+      // exposes the loopback token in the report.
+      const state = getState();
+      const report = await collectDoctorReport({
+        env,
+        offline: true,
+        overlay: {
+          status: "running",
+          host: state.host,
+          port: state.port,
+          activeBackendPort: state.activeBackendPort,
+          source: "live",
+        },
+      });
+      return operation(ok(report, `Diagnostics completed with ${report.status}`));
     }
 
     if (get && pathname === "/stremiox/api/settings") {

@@ -6,7 +6,7 @@ Last updated: 2026-11-29
 
 | Feature | Evidence |
 | --- | --- |
-| pnpm TypeScript workspace with `core`, `detector`, `backup`, `patcher`, `overlay`, `themes`, `extensions`, `marketplace`, and `cli` packages (10 projects) | `pnpm install --frozen-lockfile`, `pnpm build`, `pnpm typecheck` succeed |
+| pnpm TypeScript workspace with `core`, `detector`, `backup`, `patcher`, `overlay`, `themes`, `extensions`, `marketplace`, `doctor`, and `cli` packages (10 packages, 11 workspace projects including the root) | `pnpm install --frozen-lockfile`, `pnpm build`, `pnpm typecheck` succeed |
 | Core filesystem/hash/version/config helpers | Unit tests pass |
 | Windows Stremio detector | Unit tests pass with injected fixtures |
 | Real installation detection | `pnpm cli -- detect` found Stremio `4.4.181` at the expected LNV path |
@@ -46,25 +46,32 @@ Last updated: 2026-11-29
 | Hardened theme/extension packages | Safe install paths, degraded composition, CSS network-URL sanitization, integrity helpers, opaque-origin + nonce + `MessagePort` sandbox; 9 theme and 12 extension tests pass |
 | Local marketplace foundation (`@stremiox/marketplace`) | 19 marketplace tests (18 pass, 1 Windows symlink skip); isolated CLI smoke verified browse/show/sources/install/update `--check`/applied update/remove |
 | MIT license and Windows CI | `LICENSE` added; `.github/workflows/ci.yml` runs install/build/typecheck/test on `windows-latest` |
-| Release packaging | `pnpm release:pack` produced `stremiox-0.2.0-windows-x64.zip` (350 entries) with SHA-256 sidecar; `pnpm validate:release` verifies tag/version, exact asset name, sidecar name/digest, required entries and packaged versions |
-| One-command installer and global shim | `install.ps1` verified with an isolated release ZIP and `APPDATA`/`LOCALAPPDATA`; SHA-256 verified, shim created, `stremiox --version` returned `0.2.0` |
+| Release packaging | `pnpm release:pack` produced `stremiox-0.2.1-windows-x64.zip` (368 entries, `MANIFEST.json` covering 367 files) with SHA-256 sidecar; `pnpm validate:release` verifies tag/version, exact asset name, sidecar name/digest, required entries, packaged versions, manifest coverage, sizes and digests |
+| Deterministic release archives | Recognized text is normalized to LF, signed marketplace bytes are preserved byte-for-byte, ZIP entries are bytewise sorted, and two consecutive builds produced the same SHA-256; a simulated CRLF `install.ps1` checkout also produced the identical hash |
+| One-command installer and global shim | `install.ps1` verified with an isolated release ZIP and `APPDATA`/`LOCALAPPDATA`; SHA-256 verified, shim created, `stremiox --version` returned `0.2.1` |
 | Installer uninstall | `install.ps1 -Uninstall` removed the isolated shim and install directory, keeping StremioX state by default |
 | CLI `install` / `uninstall` / `update --check` / `update --confirm` | `install --strategy managed-launcher --no-overlay --confirm` and `uninstall --confirm` verified with isolated state; `update --check --json` verified with an injected release endpoint; applied update verified end-to-end with a local release server and bundled installer; 3 CLI unit tests pass |
 | Signed multi-source marketplace | Ed25519 key pinning, signature threshold, wrong-key/tamper rejection, priority merge, local fallback, source removal, local-only defaults, and remote install/update provenance verified by `pnpm --filter @stremiox/marketplace test` |
 | GUI-shaped marketplace overview API | `marketplace overview --json` verified in isolated CLI smoke; source cache status, entries, installed records and counts returned without a network fetch |
-| Bundled signed community catalog | `pnpm validate:catalog` verified signature `community-2026`, entry `theme/aurora-accent@1.0.0`, published file hashes and manifest; envelope digest `d8c8b1db662948ded443f3e674c43a343f84dde72af79ce27060f7a4f154cf1e`; `.gitattributes` keeps signed bytes byte-stable and CI runs catalog validation on every build |
+| Bundled signed community catalog | `pnpm validate:catalog` verified signature `community-2026`, featured entry `theme/aurora-accent@1.0.0`, published file hashes and manifest; envelope digest `2a627ef3765519d4c39248627b65aabec556d4b9bda6712533ad9b3e46cf1ad5`; `.gitattributes` keeps signed bytes byte-stable and CI runs catalog validation on every build |
+| Signed marketplace curation | `featured` is parsed only from the signed catalog; `stremiox marketplace sources audit [--json]` reports trust, key IDs, signature threshold, priority, cache state and signed-entry count without fetching, writing state or exposing key material; 4 marketplace audit tests and CLI audit/help tests pass |
 | Phase 13 CLI surface | `--help`, `sources add-default --confirm --json`, `sources list --json`, `overview --json` and `browse --scope local --json` verified with isolated environment variables |
 | Strict release publishing | `.github/workflows/release.yml` triggers only on `v*`, requires tag/version agreement and exact `.zip` + `.sha256` assets, and publishes with `gh release create --verify-tag`; CI runs `pnpm validate:release` |
 | Hardened installer/uninstaller | Exact asset/checksum selection, `install.json`, `-SkipPath`, portable-runtime preservation, install-root marker guard, protected-directory guard; isolated install/update/uninstall and refusal tests pass |
 | Applied self-update | `stremiox update --confirm` downloads, checks the sidecar filename/digest and SHA-256, then re-runs the bundled installer; local end-to-end test covers check, apply, URL overrides and checksum fail-closed |
 | Integrated in-overlay control panel | Seven real API-backed tabs, token-protected `/stremiox/api/*`, metadata-only details, isolated theme preview, blob-URL media, source management and audit log; HTTP/API tests and headless-browser QA pass |
 | Phase 14 documentation | `docs/PHASE14_STABILITY.md` records release, self-update, panel and validation evidence |
+| Read-only doctor | `@stremiox/doctor` plus `stremiox doctor [--offline] [--json]` and the offline `/stremiox/api/doctor` panel route report version, detection, patch, backup integrity, overlay, marketplace provenance, install metadata and release state without secrets, repairs or fetches; 5 doctor and 4 CLI doctor tests pass |
+| Polished control panel | `Ctrl`+`Shift`+`S` toggle, `Escape` close, busy/info/success/error toasts, signed "★ Sélection" badges, trust/signature badges, theme thumbnail gallery, explicit update-check state and offline diagnostics; generated panel JavaScript passes `new Function(js)` and overlay API tests |
+| GitHub Pages landing page | `docs-site/` static assets and `.github/workflows/pages.yml` deploy the site at `https://zxldrok.github.io/StremioX/` |
+| Phase 15 documentation | `docs/PHASE15_PRODUCT_POLISH.md` and `docs/MARKETPLACE_PUBLISHERS.md` record doctor, deterministic release, panel polish, site, signed curation and publisher rules |
 
-Current totals after all phases: `pnpm test` → **94 tests, 91 passed, 3 skipped** (core 5, detector 9, themes 9, extensions 12, backup 14, marketplace 19, overlay 15, patcher 8, cli 3). All three skips are Windows `EPERM` on file-symlink creation in tests; junction/hardlink cases are covered and rejected.
+Current totals after all phases: `pnpm test` → **107 tests, 104 passed, 3 skipped** (core 5, detector 9, themes 9, extensions 12, backup 12 pass + 2 skip, marketplace 22 pass + 1 skip, overlay 15, patcher 8, doctor 5, cli 7). All three skips are Windows `EPERM` on file-symlink creation in tests; junction/hardlink cases are covered and rejected.
+
+v0.2.1 archive SHA-256 from the deterministic build: `71c68efa68403aad9293f4a16b7b4f29b20040b11b96db9f318563634bb9ed92` (CI build must match before publication; the published value is recorded in `README.md` after release).
 
 ## Not implemented
 
-- `doctor`
 - Any mutation of Stremio installation files
 
 ## Safety status
@@ -97,6 +104,10 @@ Current totals after all phases: `pnpm test` → **94 tests, 91 passed, 3 skippe
 - Applied self-update verifies both the sidecar filename and the archive SHA-256, re-runs the bundled installer with `-SkipPath -SkipStremioDetection -SkipApply`, and preserves the portable runtime.
 - The integrated panel is generated into the trusted `/stremiox/inject.css` and `/stremiox/inject.js` assets; its API requires `x-stremiox-token`, and media/theme previews are isolated (blob URLs and `sandbox=""` iframe).
 - Isolated Phase 14 validation used temporary install, bin, temp, `APPDATA` and `LOCALAPPDATA` directories. No real Stremio installation file, shortcut, account, library, credential, user `PATH` or user StremioX state was modified.
+- `doctor` and source audits are strictly read-only, use injected state, never open sockets or fetch by themselves, and emit no tokens, credentials, key material or file contents. The panel doctor route is offline-only and never returns the loopback token.
+- The `featured` badge exists only inside the signed catalog document; no unsigned local override can mark a package as featured. Marketplace installs and updates remain local unless `--source` is explicitly supplied.
+- Release archives are deterministic and include `MANIFEST.json`; signed marketplace bytes are excluded from text normalization, and validation checks exact coverage, sizes and digests before publication.
+- Phase 15 tests used temporary `APPDATA`, `LOCALAPPDATA`, install, bin and temp directories. A briefly misordered test-helper argument wrote a diagnostic catalog into the real `%APPDATA%\StremioX\marketplace`; the directory was inspected, removed, and the helper fixed before re-running tests. Subsequent runs confirmed it remains absent; no Stremio file, shortcut, account, library or credential was touched.
 
 ## Commands used for verification
 
@@ -155,6 +166,8 @@ node --import tsx packages\cli\src\index.ts update --check --json
 pnpm validate:catalog
 pnpm release:pack
 pnpm validate:release
+pnpm cli -- doctor --offline --json
+pnpm cli -- marketplace sources audit --json
 pnpm --filter @stremiox/overlay test
 node %TEMP%\opencode\stremiox-selfupdate-test.mjs
 powershell -NoProfile -ExecutionPolicy Bypass -File %TEMP%\opencode\stremiox-isolated-install-test.ps1

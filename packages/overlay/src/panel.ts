@@ -139,8 +139,35 @@ html[data-stremiox-panel="open"] #stremiox-panel-backdrop { opacity: 1; pointer-
 .sx-toast[data-visible="true"] { transform: translate(-50%, 0); opacity: 1; }
 .sx-toast[data-kind="error"] { border-color: rgba(255, 118, 125, 0.45); color: #ffc0c4; }
 .sx-back { margin-bottom: 12px; }
+.sx-header-hint { margin-left: auto; color: #7d7890; font-size: 10px; white-space: nowrap; }
+.sx-badge.featured { background: rgba(240, 190, 90, 0.16); color: #ffd98f; }
+.sx-badge.verified { background: rgba(74, 200, 138, 0.16); color: #96e8bd; }
+.sx-badge.community { background: rgba(90, 170, 240, 0.16); color: #a9d3ff; }
+.sx-gallery { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.sx-preview-mini {
+  width: 100%; height: 92px; border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 9px; background: #12111a; pointer-events: none;
+}
+.sx-gallery-card { padding: 10px; border-radius: 11px; background: rgba(255, 255, 255, 0.035); border: 1px solid rgba(255, 255, 255, 0.06); }
+.sx-gallery-title { margin: 8px 0 0; font-size: 12px; font-weight: 650; }
+.sx-check-row {
+  display: flex; gap: 8px; align-items: flex-start; padding: 7px 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.055); font-size: 11px;
+}
+.sx-check-dot { flex: 0 0 8px; width: 8px; height: 8px; margin-top: 5px; border-radius: 50%; background: #4ac88a; }
+.sx-check-dot.warn { background: #f0b048; }
+.sx-check-dot.fail { background: #f06f78; }
+.sx-check-dot.skip { background: #6f6a80; }
+.sx-toast[data-kind="busy"] { border-color: rgba(154, 124, 255, 0.45); }
+.sx-toast[data-kind="busy"]::before {
+  content: ''; display: inline-block; width: 9px; height: 9px; margin-right: 8px;
+  border: 2px solid rgba(255, 255, 255, 0.25); border-top-color: #cbb8ff;
+  border-radius: 50%; animation: sx-spin 700ms linear infinite;
+}
+@keyframes sx-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) {
   #stremiox-panel, #stremiox-panel-backdrop, .sx-toast { transition: none; }
+  .sx-toast[data-kind="busy"]::before { animation: none; }
 }
 `;
 
@@ -158,7 +185,10 @@ export function panelJs(token: string | undefined): string {
     home: 'Accueil', marketplace: 'Marketplace', themes: 'Th\u00e8mes',
     extensions: 'Extensions', settings: 'Param\u00e8tres', updates: 'Mises \u00e0 jour', about: '\u00c0 propos'
   };
-  var state = { view: 'home', detail: null, kind: 'all', search: '', objectUrls: [], toastTimer: null };
+  var state = {
+    view: 'home', detail: null, kind: 'all', search: '', objectUrls: [],
+    toastTimer: null, lastUpdateCheck: null, diagnostics: null
+  };
 
   function el(tag, attrs, children) {
     var node = document.createElement(tag);
@@ -217,14 +247,24 @@ export function panelJs(token: string | undefined): string {
     }).catch(function () { return ''; });
   }
 
-  function toast(message, kind) {
+  function toast(message, kind, sticky) {
     var node = document.getElementById('stremiox-toast');
     if (!node) return;
+    var normalized = kind === 'error' ? 'error' : kind === 'busy' ? 'busy' : kind === 'info' ? 'info' : 'ok';
     node.textContent = message;
-    node.setAttribute('data-kind', kind === 'error' ? 'error' : 'ok');
+    node.setAttribute('data-kind', normalized);
     node.setAttribute('data-visible', 'true');
     if (state.toastTimer) clearTimeout(state.toastTimer);
-    state.toastTimer = setTimeout(function () { node.setAttribute('data-visible', 'false'); }, 3600);
+    state.toastTimer = sticky
+      ? null
+      : setTimeout(function () { node.setAttribute('data-visible', 'false'); }, normalized === 'error' ? 6000 : 3600);
+  }
+
+  function hideToast() {
+    var node = document.getElementById('stremiox-toast');
+    if (state.toastTimer) clearTimeout(state.toastTimer);
+    state.toastTimer = null;
+    if (node) node.setAttribute('data-visible', 'false');
   }
 
   function badge(text, kind) {
@@ -265,9 +305,10 @@ export function panelJs(token: string | undefined): string {
 
   async function action(path, body, success) {
     setBusy(true);
+    toast('Application en cours\u2026', 'busy', true);
     try {
       var result = await apiJson(path, body);
-      toast(success || result.message || 'Action completed');
+      toast(success || result.message || 'Action termin\u00e9e', 'ok');
       await loadView();
     } catch (error) {
       toast(error instanceof Error ? error.message : String(error), 'error');
@@ -318,9 +359,12 @@ export function panelJs(token: string | undefined): string {
     var source = entry.provenance ? entry.provenance.source : undefined;
     var thumb = el('img', { class: 'sx-thumb', alt: '', src: '' });
     void mediaUrl(entry.id, 0, source).then(function (url) { if (url) thumb.src = url; });
+    var trust = entry.provenance ? entry.provenance.trust : (entry.trust || 'local');
     var badges = el('div', { class: 'sx-badges' }, [
+      entry.featured ? badge('\u2605 S\u00e9lection', 'featured') : null,
       badge(entry.kind, 'accent'),
-      badge(entry.trust || 'local'),
+      badge(trust, trust === 'verified' ? 'verified' : trust === 'community' ? 'community' : ''),
+      entry.provenance ? badge(entry.provenance.signatureCount + ' signature(s)', 'verified') : null,
       badge('v' + entry.version),
       installedVersion ? badge('install\u00e9 v' + installedVersion, 'good') : null
     ]);
@@ -352,14 +396,23 @@ export function panelJs(token: string | undefined): string {
     if (query) entries = entries.filter(function (entry) {
       return (entry.name + ' ' + entry.id + ' ' + (entry.description || '')).toLowerCase().indexOf(query) >= 0;
     });
+    entries.sort(function (left, right) {
+      if (Boolean(left.featured) !== Boolean(right.featured)) return left.featured ? -1 : 1;
+      return String(left.name).toLowerCase() < String(right.name).toLowerCase() ? -1 : 1;
+    });
     var installedMap = {};
     payload.data.installed.forEach(function (item) { installedMap[item.id] = item.version; });
-    var cards = entries.map(function (entry) {
-      return packageCard(entry, installedMap[entry.id], function () {
-        state.detail = { type: 'package', id: entry.id, source: entry.provenance ? entry.provenance.source : undefined };
-        void loadView();
-      });
-    });
+    function openDetails(entry) {
+      state.detail = { type: 'package', id: entry.id, source: entry.provenance ? entry.provenance.source : undefined };
+      void loadView();
+    }
+    var featured = state.kind === 'all' && !query
+      ? entries.filter(function (entry) { return entry.featured; })
+      : [];
+    var mainEntries = featured.length > 0
+      ? entries.filter(function (entry) { return !entry.featured; })
+      : entries;
+    var cards = mainEntries.map(function (entry) { return packageCard(entry, installedMap[entry.id], function () { openDetails(entry); }); });
     var toolbar = el('div', { class: 'sx-toolbar' }, [
       el('input', {
         class: 'sx-input', type: 'search', placeholder: 'Rechercher un package\u2026', value: state.search,
@@ -371,6 +424,10 @@ export function panelJs(token: string | undefined): string {
     ]);
     var view = el('div', {}, [
       toolbar,
+      featured.length > 0
+        ? section('S\u00e9lection', 'Paquets mis en avant dans le catalogue sign\u00e9.',
+            featured.map(function (entry) { return packageCard(entry, installedMap[entry.id], function () { openDetails(entry); }); }))
+        : null,
       section('Marketplace', entries.length + ' r\u00e9sultat(s) \u00b7 sources sign\u00e9es et catalogue local.', cards.length ? cards : [empty('Aucun package ne correspond \u00e0 cette recherche.')])
     ]);
     return error ? withError(view, error) : view;
@@ -411,7 +468,13 @@ export function panelJs(token: string | undefined): string {
           el('h3', { class: 'sx-card-title', text: entry.name }),
           el('div', { class: 'sx-card-meta', text: (entry.author || 'Auteur inconnu') + ' \u00b7 v' + entry.version }),
           el('p', { class: 'sx-card-desc', text: entry.description || 'Aucune description.' }),
-          el('div', { class: 'sx-badges' }, [badge(entry.kind, 'accent'), badge(entry.trust || 'local')]),
+          el('div', { class: 'sx-badges' }, [
+            entry.featured ? badge('\u2605 S\u00e9lection', 'featured') : null,
+            badge(entry.kind, 'accent'),
+            badge(entry.provenance ? entry.provenance.trust : (entry.trust || 'local'), 'verified'),
+            entry.provenance ? badge(entry.provenance.signatureCount + ' signature(s)', 'verified') : null,
+            entry.homepage ? el('a', { class: 'sx-badge', href: entry.homepage, target: '_blank', rel: 'noopener noreferrer', text: 'Site de l\\'\u00e9diteur' }) : null
+          ]),
           el('div', { style: 'height:10px' }), compatibility,
           el('h4', { class: 'sx-section-title', text: 'D\u00e9pendances' }), dependencies,
           actions
@@ -449,18 +512,48 @@ export function panelJs(token: string | undefined): string {
         actions
       ]);
     });
-    return section('Th\u00e8mes install\u00e9s', 'Activation, aper\u00e7u isol\u00e9 et suppression via l\\'API des th\u00e8mes.', cards.length ? cards : [empty('Aucun th\u00e8me install\u00e9. Installez-en un depuis le Marketplace.')]);
+    var gallery = await Promise.all(themes.slice(0, 6).map(async function (theme) {
+      var css = '';
+      try {
+        var preview = await api('themes/preview?id=' + encodeURIComponent(theme.id));
+        css = preview.data.css;
+      } catch (error) { css = ''; }
+      var frame = el('iframe', {
+        class: 'sx-preview-mini', title: 'Aper\u00e7u de ' + theme.name,
+        srcdoc: previewDocument(css), sandbox: ''
+      });
+      return el('div', { class: 'sx-gallery-card' }, [
+        frame,
+        el('p', { class: 'sx-gallery-title', text: theme.name }),
+        el('div', { class: 'sx-card-actions' }, [
+          button('Aper\u00e7u complet', async function () {
+            try {
+              var full = await api('themes/preview?id=' + encodeURIComponent(theme.id));
+              showThemePreview(theme.name, full.data.css);
+            } catch (error) { toast(error.message || 'Aper\u00e7u indisponible', 'error'); }
+          })
+        ])
+      ]);
+    }));
+    return el('div', {}, [
+      section('Galerie d\\'aper\u00e7us', 'Aper\u00e7us isol\u00e9s, g\u00e9n\u00e9r\u00e9s depuis les feuilles de style install\u00e9es.', gallery.length ? gallery : [empty('Installez un th\u00e8me pour voir la galerie.')]),
+      el('div', { style: 'height:14px' }),
+      section('Th\u00e8mes install\u00e9s', 'Activation, aper\u00e7u isol\u00e9 et suppression via l\\'API des th\u00e8mes.', cards.length ? cards : [empty('Aucun th\u00e8me install\u00e9. Installez-en un depuis le Marketplace.')])
+    ]);
   }
 
-  function showThemePreview(name, css) {
+  function previewDocument(css) {
     var safeCss = String(css || '').replace(/<\\/style/gi, '<\\\\/style');
-    var doc = '<!doctype html><html><head><meta charset="utf-8"><style>' + safeCss +
+    return '<!doctype html><html><head><meta charset="utf-8"><style>' + safeCss +
       '</style><style>body{font:14px system-ui;background:#17151f;color:#f4f1ff;margin:0;padding:20px}' +
       '.demo{padding:18px;border-radius:12px;background:#211d2e;border:1px solid rgba(255,255,255,.1)}' +
       '.demo button{padding:8px 14px;border:0;border-radius:8px;background:#9a7cff;color:#fff}</style></head>' +
-      '<body><div class="demo"><h3>' + 'Aper\u00e7u du th\u00e8me' + '</h3><p>Les styles sont isol\u00e9s dans cette iframe.</p>' +
+      '<body><div class="demo"><h3>Aper\u00e7u du th\u00e8me</h3><p>Les styles sont isol\u00e9s dans cette iframe.</p>' +
       '<button>Exemple de bouton</button></div></body></html>';
-    var frame = el('iframe', { class: 'sx-preview', title: 'Aper\u00e7u de ' + name, srcdoc: doc, sandbox: '' });
+  }
+
+  function showThemePreview(name, css) {
+    var frame = el('iframe', { class: 'sx-preview', title: 'Aper\u00e7u de ' + name, srcdoc: previewDocument(css), sandbox: '' });
     var panel = el('div', {}, [
       el('button', { type: 'button', class: 'sx-btn sx-back', text: '\u2190 Th\u00e8mes', onclick: function () { void loadView(); } }),
       el('h3', { class: 'sx-section-title', text: 'Aper\u00e7u : ' + name }),
@@ -469,6 +562,36 @@ export function panelJs(token: string | undefined): string {
     ]);
     var target = content();
     if (target) { revokeUrls(); target.textContent = ''; target.appendChild(panel); }
+  }
+
+  function showDiagnostics(report) {
+    var tone = report.status === 'ok' ? 'good' : report.status === 'error' ? 'fail' : 'warn';
+    var rows = report.checks.map(function (check) {
+      return el('div', { class: 'sx-check-row' }, [
+        el('span', { class: 'sx-check-dot ' + check.status }),
+        el('div', {}, [
+          el('strong', { text: check.label }),
+          el('div', { class: 'sx-card-meta', text: check.detail })
+        ])
+      ]);
+    });
+    var panel = el('div', {}, [
+      el('button', { type: 'button', class: 'sx-btn sx-back', text: '\u2190 Param\u00e8tres', onclick: function () { void loadView(); } }),
+      el('div', { class: 'sx-card' }, [
+        el('h3', { class: 'sx-section-title', text: 'Diagnostics locaux' }),
+        el('div', { class: 'sx-badges' }, [
+          badge(report.status, tone),
+          badge(report.mode),
+          badge(report.summary.pass + ' OK'),
+          badge(report.summary.warn + ' \u00e0 surveiller', report.summary.warn ? 'warn' : '')
+        ]),
+        el('div', { style: 'height:10px' }),
+        el('div', {}, rows),
+        el('p', { class: 'sx-section-note', text: 'Aucune modification, aucun secret et aucun t\u00e9l\u00e9chargement pendant ce diagnostic.' })
+      ])
+    ]);
+    var target = content();
+    if (target) { target.textContent = ''; target.appendChild(panel); }
   }
 
   async function renderExtensions(payload) {
@@ -524,10 +647,33 @@ export function panelJs(token: string | undefined): string {
         item.error ? el('div', { class: 'sx-error', text: item.error }) : null, actions
       ]);
     });
+    var available = items.filter(function (item) { return item.updateAvailable; }).length;
+    var checked = state.lastUpdateCheck;
+    var statusText = checked === null
+      ? 'V\u00e9rification \u00e0 la demande. Aucune mise \u00e0 jour n\\'est appliqu\u00e9e automatiquement.'
+      : 'Derni\u00e8re v\u00e9rification : ' + checked + ' \u00b7 ' + available + ' mise(s) disponible(s).';
+    var statusCard = el('div', { class: 'sx-card' }, [
+      el('div', { class: 'sx-card-meta', text: statusText }),
+      el('div', { class: 'sx-card-actions' }, [
+        button('V\u00e9rifier les mises \u00e0 jour', async function () {
+          setBusy(true);
+          toast('V\u00e9rification des catalogues\u2026', 'busy', true);
+          try {
+            await api('updates');
+            state.lastUpdateCheck = new Date().toLocaleTimeString();
+            await loadView();
+            toast('V\u00e9rification termin\u00e9e', 'ok');
+          } catch (error) {
+            hideToast();
+            toast(error instanceof Error ? error.message : String(error), 'error');
+          } finally { setBusy(false); }
+        }, 'primary')
+      ])
+    ]);
     return el('div', {}, [
-      section('Mises \u00e0 jour des packages', 'Comparaison read-only entre le catalogue sign\u00e9 et les versions install\u00e9es.', cards.length ? cards : [empty('Aucun package install\u00e9 via le Marketplace.')]),
+      statusCard,
       el('div', { style: 'height:12px' }),
-      button('V\u00e9rifier \u00e0 nouveau', function () { void loadView(); })
+      section('Mises \u00e0 jour des packages', 'Comparaison read-only entre le catalogue sign\u00e9 et les versions install\u00e9es.', cards.length ? cards : [empty('Aucun package install\u00e9 via le Marketplace.')])
     ]);
   }
 
@@ -573,7 +719,26 @@ export function panelJs(token: string | undefined): string {
       el('div', { style: 'height:14px' }),
       section('Backend', 'Connexion loopback et contexte de compatibilit\u00e9.', [overlay]),
       el('div', { style: 'height:14px' }),
-      section('Journal d\\'audit', 'Derni\u00e8res d\\'\u00e9cisions d\\'installation, mise \u00e0 jour et suppression.', [audit])
+      section('Journal d\\'audit', 'Derni\u00e8res d\\'\u00e9cisions d\\'installation, mise \u00e0 jour et suppression.', [audit]),
+      el('div', { style: 'height:14px' }),
+      section('Diagnostics', 'V\u00e9rifications locales en lecture seule : Stremio, backups, patch, overlay, catalogue.', [
+        el('div', { class: 'sx-card' }, [
+          el('div', { class: 'sx-card-actions' }, [
+            button('Ex\u00e9cuter les diagnostics', async function () {
+              setBusy(true);
+              toast('Diagnostic en cours\u2026', 'busy', true);
+              try {
+                var report = await api('doctor');
+                hideToast();
+                showDiagnostics(report.data);
+              } catch (error) {
+                hideToast();
+                toast(error instanceof Error ? error.message : String(error), 'error');
+              } finally { setBusy(false); }
+            }, 'primary')
+          ])
+        ])
+      ])
     ]);
   }
 
@@ -657,6 +822,7 @@ export function panelJs(token: string | undefined): string {
             el('h2', { class: 'sx-title', text: 'StremioX' }),
             el('p', { class: 'sx-subtitle', text: 'Personnalisation int\u00e9gr\u00e9e \u00b7 v' + VERSION })
           ]),
+          el('span', { class: 'sx-header-hint', text: 'Ctrl + Maj + S' }),
           el('button', { type: 'button', class: 'sx-close', 'aria-label': 'Fermer', text: '\u00d7', onclick: function () { toggle(false); } })
         ])
       ]),
@@ -664,7 +830,7 @@ export function panelJs(token: string | undefined): string {
       el('div', { id: 'stremiox-content', class: 'sx-content' })
     ]);
     var launcher = el('button', {
-      id: 'stremiox-launcher', type: 'button', title: 'Ouvrir StremioX', 'aria-label': 'Ouvrir StremioX',
+      id: 'stremiox-launcher', type: 'button', title: 'Ouvrir StremioX (Ctrl + Maj + S)', 'aria-label': 'Ouvrir StremioX',
       text: 'SX', onclick: function () { toggle(); }
     });
     var toastNode = el('div', { id: 'stremiox-toast', class: 'sx-toast', role: 'status', 'data-visible': 'false' });
@@ -673,7 +839,12 @@ export function panelJs(token: string | undefined): string {
     document.body.appendChild(launcher);
     document.body.appendChild(toastNode);
     document.addEventListener('keydown', function (event) {
-      if (event.key === 'Escape' && document.documentElement.getAttribute('data-stremiox-panel') === 'open') toggle(false);
+      var open = document.documentElement.getAttribute('data-stremiox-panel') === 'open';
+      if (event.key === 'Escape' && open) { toggle(false); return; }
+      if ((event.ctrlKey || event.metaKey) && event.shiftKey && event.key.toLowerCase() === 's') {
+        event.preventDefault();
+        toggle(!open);
+      }
     });
     renderTabs();
   }

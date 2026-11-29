@@ -6,6 +6,29 @@ import { fileURLToPath } from "node:url";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const RELEASE_DIR = path.join(ROOT, "release");
 
+/**
+ * Text is normalized to LF so a CRLF Windows checkout and an LF CI checkout
+ * produce byte-identical archives. Signed marketplace artifacts are excluded:
+ * their bytes are hashed by the catalog signature and must never be rewritten.
+ */
+const TEXT_EXTENSIONS = new Set([
+  ".js", ".mjs", ".cjs", ".ts", ".json", ".md", ".txt",
+  ".ps1", ".css", ".html", ".yml", ".yaml", ".map",
+]);
+const TEXT_FILE_NAMES = new Set(["LICENSE", "VERSION"]);
+const SIGNED_PREFIXES = ["marketplace/community/"];
+
+function normalizeEntryData(name, data) {
+  const bytes = Buffer.isBuffer(data) ? data : Buffer.from(data);
+  const normalizedName = name.replace(/\\/g, "/");
+  if (SIGNED_PREFIXES.some((prefix) => normalizedName.startsWith(prefix))) return bytes;
+  const extension = path.posix.extname(normalizedName).toLowerCase();
+  if (!TEXT_EXTENSIONS.has(extension) && !TEXT_FILE_NAMES.has(path.posix.basename(normalizedName))) {
+    return bytes;
+  }
+  return Buffer.from(bytes.toString("utf8").replace(/\r\n/g, "\n"));
+}
+
 const CRC_TABLE = (() => {
   const table = new Uint32Array(256);
   for (let index = 0; index < 256; index += 1) {
@@ -99,6 +122,10 @@ async function* walk(directory) {
   }
 }
 
+function addFile(files, name, data) {
+  files.push({ name, data: normalizeEntryData(name, data) });
+}
+
 async function main() {
   const rootPackage = JSON.parse(await readFile(path.join(ROOT, "package.json"), "utf8"));
   const coreVersion = await import(new URL("../packages/core/dist/version.js", import.meta.url).href);
@@ -130,50 +157,48 @@ async function main() {
     const prefix = `node_modules/@stremiox/${name}`;
     for await (const file of walk(distDirectory)) {
       const relative = path.relative(distDirectory, file).replace(/\\/g, "/");
-      files.push({ name: `${prefix}/dist/${relative}`, data: await readFile(file) });
+      addFile(files, `${prefix}/dist/${relative}`, await readFile(file));
     }
-    files.push({
-      name: `${prefix}/package.json`,
-      data: `${JSON.stringify(
-        {
-          name: `@stremiox/${name}`,
-          version,
-          type: "module",
-          main: "dist/index.js",
-          types: "dist/index.d.ts",
-          exports: {
-            ".": {
-              types: "./dist/index.d.ts",
-              import: "./dist/index.js",
-            },
+    addFile(files, `${prefix}/package.json`, `${JSON.stringify(
+      {
+        name: `@stremiox/${name}`,
+        version,
+        type: "module",
+        main: "dist/index.js",
+        types: "dist/index.d.ts",
+        exports: {
+          ".": {
+            types: "./dist/index.d.ts",
+            import: "./dist/index.js",
           },
         },
-        null,
-        2,
-      )}\n`,
-    });
+      },
+      null,
+      2,
+    )}\n`);
   }
 
-  files.push({
-    name: "stremiox.mjs",
-    data: 'import "./node_modules/@stremiox/cli/dist/index.js";\n',
-  });
-  files.push({
-    name: "VERSION",
-    data: `${version}\n`,
-  });
-  files.push({
-    name: "LICENSE",
-    data: await readFile(path.join(ROOT, "LICENSE")),
-  });
-  files.push({
-    name: "uninstall.ps1",
-    data: await readFile(path.join(ROOT, "tools", "uninstall.ps1")),
-  });
-  files.push({
-    name: "install.ps1",
-    data: await readFile(path.join(ROOT, "install.ps1")),
-  });
+  addFile(files, "stremiox.mjs", 'import "./node_modules/@stremiox/cli/dist/index.js";\n');
+  addFile(files, "VERSION", `${version}\n`);
+  addFile(files, "LICENSE", await readFile(path.join(ROOT, "LICENSE")));
+  addFile(files, "uninstall.ps1", await readFile(path.join(ROOT, "tools", "uninstall.ps1")));
+  addFile(files, "install.ps1", await readFile(path.join(ROOT, "install.ps1")));
+
+  files.sort((left, right) => (left.name < right.name ? -1 : left.name > right.name ? 1 : 0));
+  const manifest = {
+    version,
+    generatedBy: "tools/build-release.mjs",
+    fileCount: files.length,
+    files: files.map((file) => {
+      const bytes = Buffer.isBuffer(file.data) ? file.data : Buffer.from(file.data);
+      return {
+        name: file.name,
+        size: bytes.length,
+        sha256: createHash("sha256").update(bytes).digest("hex"),
+      };
+    }),
+  };
+  addFile(files, "MANIFEST.json", `${JSON.stringify(manifest, null, 2)}\n`);
 
   await mkdir(RELEASE_DIR, { recursive: true });
   const archivePath = path.join(RELEASE_DIR, archiveName);
@@ -193,7 +218,13 @@ async function main() {
   );
 
   process.stdout.write(
-    `${JSON.stringify({ archive: archivePath, sha256: checksum, files: files.length }, null, 2)}\n`,
+    `${JSON.stringify({
+      archive: archivePath,
+      sha256: checksum,
+      files: files.length,
+      normalizedText: true,
+      manifest: "MANIFEST.json",
+    }, null, 2)}\n`,
   );
 }
 

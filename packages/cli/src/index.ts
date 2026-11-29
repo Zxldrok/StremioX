@@ -18,6 +18,11 @@ import {
   type OperationStatus,
 } from "@stremiox/core";
 import {
+  collectDoctorReport,
+  type DoctorReport,
+  type DoctorStatus,
+} from "@stremiox/doctor";
+import {
   defaultShortcutPaths,
   detectStremioInstallation,
   type DetectionResult,
@@ -25,6 +30,7 @@ import {
 import {
   addDefaultSources,
   addSource,
+  auditSources,
   browseCatalog,
   getMarketplaceOverview,
   installFromCatalog,
@@ -41,6 +47,7 @@ import {
   type MarketplaceRemoveResult,
   type MarketplaceShowResult,
   type MarketplaceUpdateResult,
+  type SourcesAuditResult,
   type SourcesRefreshResult,
   type SourceTrust,
 } from "@stremiox/marketplace";
@@ -112,6 +119,7 @@ Usage:
   stremiox install [--confirm] [--strategy <managed-launcher|shortcut-arguments>] [--shortcut <path>] [--port <11470>] [--no-overlay] [--json]
   stremiox uninstall [--confirm] [--json]
   stremiox update [--check] [--confirm] [--json]
+  stremiox doctor [--offline] [--json]
   stremiox status [--json]
   stremiox overlay start [--port <11470>] [--backend-port <11471>] [--source <url>] [--ui-build <id>] [--json]
   stremiox overlay status [--json]
@@ -134,6 +142,7 @@ Usage:
   stremiox marketplace update <id> [--check] [--version <x.y.z>] [--source <name|local>] --confirm [--shell-version <x.y.z>] [--ui-build <id>] [--json]
   stremiox marketplace remove <id> --confirm [--json]
   stremiox marketplace sources list [--json]
+  stremiox marketplace sources audit [--json]
   stremiox marketplace sources add-default --confirm [--json]
   stremiox marketplace sources add <name> <url> --confirm [--key-id <id> --public-key <pem|@file>] [--public-keys <json|@file>] [--trust <community|verified>] [--min-signatures <n>] [--priority <n>] [--label <text>] [--homepage <url>] [--json]
   stremiox marketplace sources remove <name> --confirm [--json]
@@ -235,6 +244,11 @@ interface UpdateCheckResult {
   applied: boolean;
   appliedVersion: string | null;
   installer: string | null;
+}
+
+interface DoctorArgs {
+  offline: boolean;
+  json: boolean;
 }
 
 interface OverlayStartArgs {
@@ -428,6 +442,31 @@ function printUpdateResult(result: UpdateCheckResult): void {
   }
 }
 
+const DOCTOR_MARKERS: Record<DoctorReport["status"], string> = {
+  ok: "OK",
+  attention: "WARN",
+  error: "FAIL",
+};
+
+const CHECK_MARKERS: Record<DoctorStatus, string> = {
+  pass: "OK",
+  warn: "WARN",
+  fail: "FAIL",
+  skip: "SKIP",
+};
+
+function printDoctorReport(report: DoctorReport): void {
+  process.stdout.write(`StremioX doctor ${report.version} (${report.mode})\n`);
+  process.stdout.write(`Overall: ${DOCTOR_MARKERS[report.status]}\n`);
+  for (const check of report.checks) {
+    process.stdout.write(`${CHECK_MARKERS[check.status].padEnd(5)} ${check.label}: ${check.detail}\n`);
+  }
+  process.stdout.write(
+    `Summary: ${report.summary.pass} pass, ${report.summary.warn} warn, ` +
+      `${report.summary.fail} fail, ${report.summary.skip} skip\n`,
+  );
+}
+
 function printStatus(plan: PatchPlan | undefined, asJson: boolean): void {
   if (asJson) {
     printJson({ activePatch: plan ?? null });
@@ -597,6 +636,23 @@ function printSource(source: CatalogSource): void {
   process.stdout.write(`Enabled: ${source.enabled}  Trust: ${source.trust}  Priority: ${source.priority}\n`);
   process.stdout.write(`Pinned keys: ${Object.keys(source.publicKeys).sort().join(", ") || "none"}\n`);
   process.stdout.write(`Minimum signatures: ${source.minSignatures}\n`);
+}
+
+function printSourcesAudit(result: SourcesAuditResult): void {
+  process.stdout.write(`Source audit: ${result.status}\n`);
+  process.stdout.write(
+    `Local catalog: ${result.localCatalogAvailable ? "available" : "unavailable"}  ` +
+      `Healthy: ${result.summary.healthy}  Attention: ${result.summary.attention}  ` +
+      `Disabled: ${result.summary.disabled}  Cached: ${result.summary.cached}\n`,
+  );
+  for (const source of result.sources) {
+    process.stdout.write(
+      `  ${source.name}: ${source.status}  trust=${source.trust}  ` +
+        `keys=${source.keyIds.join(",") || "none"}  min=${source.minSignatures}  ` +
+        `signed=${source.signedEntries}  cached=${source.cachedAt ?? "never"}\n`,
+    );
+    for (const finding of source.findings) process.stdout.write(`    - ${finding}\n`);
+  }
 }
 
 function printSourcesRefresh(result: SourcesRefreshResult): void {
@@ -1259,27 +1315,80 @@ function resolveUpdateAssets(
   return { archiveUrl: asset.browser_download_url, checksumUrl: checksum.browser_download_url };
 }
 
-async function handleUpdate(rest: readonly string[]): Promise<number> {
-  const parsed = parseUpdateArgs(rest);
+interface ReleasePayload {
+  tag_name?: unknown;
+  name?: unknown;
+  assets?: unknown;
+}
+
+async function fetchReleasePayload(): Promise<ReleasePayload> {
   const url =
     process.env.STREMIOX_VERSION_URL ??
     "https://api.github.com/repos/Zxldrok/StremioX/releases/latest";
-  try {
-    const payload = JSON.parse((await fetchBytes(url)).toString("utf8")) as {
-      tag_name?: unknown;
-      name?: unknown;
-      assets?: unknown;
-    };
-    const raw =
-      typeof payload.tag_name === "string"
-        ? payload.tag_name
-        : typeof payload.name === "string"
-          ? payload.name
-          : "";
-    const latestVersion = raw.replace(/^v/, "").trim();
-    if (!/^\d+\.\d+\.\d+$/.test(latestVersion)) {
-      throw new Error("Release response did not contain a stable semantic version");
+  return JSON.parse((await fetchBytes(url)).toString("utf8")) as ReleasePayload;
+}
+
+function releaseVersion(payload: ReleasePayload): string {
+  const raw =
+    typeof payload.tag_name === "string"
+      ? payload.tag_name
+      : typeof payload.name === "string"
+        ? payload.name
+        : "";
+  const version = raw.replace(/^v/, "").trim();
+  if (!/^\d+\.\d+\.\d+$/.test(version)) {
+    throw new Error("Release response did not contain a stable semantic version");
+  }
+  return version;
+}
+
+function parseDoctorArgs(args: readonly string[]): DoctorArgs {
+  return { offline: args.includes("--offline"), json: args.includes("--json") };
+}
+
+async function handleDoctor(rest: readonly string[]): Promise<number> {
+  const parsed = parseDoctorArgs(rest);
+  const { offline, json } = parsed;
+  let latestVersion: string | undefined;
+  let latestVersionError: string | undefined;
+  let overlay: Awaited<ReturnType<typeof getOverlayStatus>>["data"] | null = null;
+
+  if (!offline) {
+    try {
+      latestVersion = releaseVersion(await fetchReleasePayload());
+    } catch (error) {
+      latestVersionError = error instanceof Error ? error.message : String(error);
     }
+  }
+  try {
+    const status = await getOverlayStatus();
+    overlay = status.status === "ok" && status.data ? status.data : null;
+  } catch {
+    overlay = null;
+  }
+
+  const report = await collectDoctorReport({
+    offline,
+    ...(latestVersion === undefined ? {} : { latestVersion }),
+    ...(latestVersionError === undefined ? {} : { latestVersionError }),
+    overlay: overlay
+      ? {
+          status: "running",
+          host: overlay.host,
+          port: overlay.port,
+          activeBackendPort: overlay.activeBackendPort,
+          source: "live",
+        }
+      : null,
+  });
+  return emitOperation(ok(report, `Doctor completed with ${report.status}`), json, printDoctorReport);
+}
+
+async function handleUpdate(rest: readonly string[]): Promise<number> {
+  const parsed = parseUpdateArgs(rest);
+  try {
+    const payload = await fetchReleasePayload();
+    const latestVersion = releaseVersion(payload);
 
     const result: UpdateCheckResult = {
       currentVersion: CLI_VERSION,
@@ -1789,6 +1898,11 @@ async function handleMarketplace(args: readonly string[]): Promise<number> {
       const result = await refreshSources();
       return emitOperation(result, parsed.json, printSourcesRefresh);
     }
+    if (action === "audit") {
+      const parsed = parseMarketplaceArgs(sourceArgs, new Set(["--json"]));
+      const result = await auditSources();
+      return emitOperation(result, parsed.json, printSourcesAudit);
+    }
     process.stdout.write(`Unknown marketplace sources action: ${action}\n\n`);
     printHelp();
     return 2;
@@ -1819,6 +1933,7 @@ async function run(argv: readonly string[]): Promise<number> {
   if (command === "install") return handleInstall(rest);
   if (command === "uninstall") return handleUninstall(rest);
   if (command === "update") return handleUpdate(rest);
+  if (command === "doctor") return handleDoctor(rest);
   if (command === "status") return handleStatus(rest);
   if (command === "overlay") return handleOverlay(rest);
   if (command === "themes" || command === "theme") return handleThemes(rest);

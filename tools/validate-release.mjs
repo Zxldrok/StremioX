@@ -137,6 +137,7 @@ async function main() {
     "LICENSE",
     "install.ps1",
     "uninstall.ps1",
+    "MANIFEST.json",
     "node_modules/@stremiox/cli/dist/index.js",
   ];
   for (const name of required) {
@@ -162,8 +163,40 @@ async function main() {
     }
   }
 
+  const releaseManifest = JSON.parse(
+    (files.get("MANIFEST.json") ?? Buffer.alloc(0)).toString("utf8"),
+  );
+  if (releaseManifest.version !== version) {
+    throw new Error(`MANIFEST.json declares version ${String(releaseManifest.version)}, expected ${version}`);
+  }
+  if (!Array.isArray(releaseManifest.files)) throw new Error("MANIFEST.json has no file list");
+  const listed = new Map();
+  for (const record of releaseManifest.files) {
+    if (typeof record?.name !== "string" || listed.has(record.name)) {
+      throw new Error(`MANIFEST.json has an invalid or duplicate entry: ${String(record?.name)}`);
+    }
+    listed.set(record.name, { size: record.size, sha256: record.sha256 });
+  }
+  if (listed.has("MANIFEST.json")) throw new Error("MANIFEST.json must not list itself");
+  if (listed.size !== files.size - 1 || typeof releaseManifest.fileCount !== "number" ||
+      releaseManifest.fileCount !== listed.size) {
+    throw new Error(`MANIFEST.json covers ${listed.size} entries, archive contains ${files.size - 1}`);
+  }
+  for (const [name, record] of listed) {
+    const bytes = files.get(name);
+    if (!bytes) throw new Error(`MANIFEST.json lists a missing entry: ${name}`);
+    if (record.size !== bytes.length) throw new Error(`MANIFEST.json size mismatch for ${name}`);
+    const actual = createHash("sha256").update(bytes).digest("hex");
+    if (record.sha256 !== actual) throw new Error(`MANIFEST.json digest mismatch for ${name}`);
+  }
+  for (const name of files.keys()) {
+    if (name !== "MANIFEST.json" && !listed.has(name)) {
+      throw new Error(`Archive entry is missing from MANIFEST.json: ${name}`);
+    }
+  }
+
   process.stdout.write(
-    `Release validated: ${archiveName}\nSHA-256: ${digest}\nEntries: ${files.size}\n`,
+    `Release validated: ${archiveName}\nSHA-256: ${digest}\nEntries: ${files.size}\nManifest entries: ${listed.size}\n`,
   );
 }
 

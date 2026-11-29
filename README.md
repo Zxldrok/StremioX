@@ -24,7 +24,7 @@
 
 StremioX adds themes, sandboxed extensions, a signed marketplace and an integrated control panel to the real Stremio experience. It does not replace Stremio with another player, does not fork the application and does not read account, library or credential data. Every change is backed up, scoped to StremioX-managed state and reversible.
 
-> Current release: **0.2.0** · Verified with Stremio Desktop **4.4.181** · `doctor` is still planned.
+> Current release: **0.2.1** · Verified with Stremio Desktop **4.4.181** · `doctor` is available. · [Project site](https://zxldrok.github.io/StremioX/)
 
 ---
 
@@ -48,10 +48,10 @@ In PowerShell:
 iwr -useb https://raw.githubusercontent.com/Zxldrok/StremioX/main/install.ps1 | iex
 ```
 
-The installer detects Stremio, downloads the verified `v0.2.0` release, installs a portable Node.js runtime if needed, creates the global `stremiox` command and verifies it. The published archive SHA-256 is:
+The installer detects Stremio, downloads the verified `v0.2.1` release, installs a portable Node.js runtime if needed, creates the global `stremiox` command and verifies it. The published archive SHA-256 is:
 
 ```text
-24b7afc1f0dede93eb17884a590fa0c48deb01299dab340679439f7864994fc2
+71c68efa68403aad9293f4a16b7b4f29b20040b11b96db9f318563634bb9ed92
 ```
 
 Remove the customization with `stremiox uninstall --confirm`. Remove StremioX itself with:
@@ -70,6 +70,7 @@ Add `-Purge` to that command only if you also want to delete StremioX state unde
 stremiox detect --json                 # inspect the detected Stremio installation
 stremiox install --confirm             # apply the reversible patch and start the overlay
 stremiox status --json                 # show the active patch and overlay state
+stremiox doctor --offline --json       # read-only local diagnostics, no network
 stremiox update --check --json         # read-only release check
 stremiox update --confirm --json       # download, verify and apply a release update
 stremiox uninstall --confirm           # restore the patch and stop the overlay
@@ -82,7 +83,7 @@ stremiox uninstall --confirm           # restore the patch and stop the overlay
 | --- | --- |
 | `--help`, `--version` | Implemented |
 | `detect [--json]` | Implemented |
-| `doctor` | Planned |
+| `doctor [--offline] [--json]` | Implemented — read-only, secret-free diagnostics |
 | `backup create \| list \| verify \| restore` | Implemented |
 | `apply` / `remove` | Implemented — managed shortcut/launcher arguments only |
 | `install` / `uninstall` | Implemented — one-step customization and removal |
@@ -91,7 +92,7 @@ stremiox uninstall --confirm           # restore the patch and stop the overlay
 | `overlay serve` | Internal foreground server used by `start` |
 | `themes list \| install \| enable \| disable \| uninstall` | Implemented |
 | `extensions list \| install \| enable \| disable \| uninstall` | Implemented |
-| `marketplace browse \| show \| overview \| install \| update \| remove \| sources` | Implemented — `market` is an alias |
+| `marketplace browse \| show \| overview \| install \| update \| remove \| sources \| sources audit` | Implemented — `market` is an alias |
 
 Do not rely on commands marked **Planned**.
 
@@ -103,17 +104,17 @@ Do not rely on commands marked **Planned**.
 
 ### Integrated control panel
 
-When the overlay is active, a small `SX` launcher appears in the official Stremio window. It opens a namespaced drawer with seven real tabs:
+When the overlay is active, a small `SX` launcher appears in the official Stremio window. Press `Ctrl` + `Shift` + `S` to toggle the panel, or `Escape` to close it. It opens a namespaced drawer with seven real tabs:
 
 - **Home** — active patch, overlay runtime and StremioX state.
-- **Marketplace** — verified catalog entries, metadata details and install/update actions.
-- **Themes** — enable, disable, remove and isolated preview.
+- **Marketplace** — verified catalog entries, signed "Selection" badges, trust/signature badges, metadata details and install/update actions.
+- **Themes** — enable, disable, remove and isolated preview, plus a thumbnail gallery rendered in sandboxed iframes.
 - **Extensions** — permission-aware extension management.
-- **Settings** — signed sources, audit log and runtime status.
-- **Updates** — real GitHub release check.
+- **Settings** — signed sources, read-only source audit, diagnostics and runtime status.
+- **Updates** — real GitHub release check with an explicit refresh state.
 - **About** — repository, version and safety information.
 
-Every tab calls the existing backend APIs through narrow, token-protected `/stremiox/api/*` routes. There is no second installer, no simulated data and no parallel state store. Theme previews render in a `sandbox=""` iframe; marketplace screenshots are fetched with the token and shown as blob URLs.
+Every tab calls the existing backend APIs through narrow, token-protected `/stremiox/api/*` routes. There is no second installer, no simulated data and no parallel state store. Theme previews render in a `sandbox=""` iframe; marketplace screenshots are fetched with the token and shown as blob URLs. Actions show busy/success/error toasts, and `/stremiox/api/doctor` runs the same offline diagnostics as the CLI without ever returning the loopback token.
 
 ### Themes
 
@@ -141,11 +142,12 @@ The marketplace combines an authoritative local catalog with independently signe
 ```powershell
 pnpm cli -- marketplace sources add-default --confirm
 pnpm cli -- marketplace sources refresh
+pnpm cli -- marketplace sources audit --json
 pnpm cli -- marketplace browse --scope all --json
 pnpm cli -- marketplace install violet-accent --confirm
 ```
 
-Without `--source`, installs and updates stay local. See `docs/PHASE13_REMOTE_MARKETPLACE.md` for source registration and provenance rules.
+Without `--source`, installs and updates stay local. Signing rules, the signed `featured` field and the read-only source audit are documented in `docs/MARKETPLACE_PUBLISHERS.md`; provenance and source registration are in `docs/PHASE13_REMOTE_MARKETPLACE.md`.
 
 ---
 
@@ -160,7 +162,7 @@ loopback overlay (127.0.0.1:11470)
         ▼
 existing StremioX packages
    core · detector · backup · patcher · overlay
-   themes · extensions · marketplace · CLI
+   themes · extensions · marketplace · doctor · CLI
 ```
 
 Workspace packages:
@@ -175,6 +177,7 @@ Workspace packages:
 | `@stremiox/themes` | Version-aware CSS composition |
 | `@stremiox/extensions` | Sandboxed extension runtime |
 | `@stremiox/marketplace` | Local catalog, signed sources and integrity checks |
+| `@stremiox/doctor` | Read-only diagnostics shared by the CLI and panel |
 | `@stremiox/cli` | Public command-line interface |
 
 ---
@@ -188,8 +191,10 @@ Workspace packages:
 - Self-loops are rejected by host **and** port; the proxy verifies the local Stremio server before forwarding.
 - Extension messages require an opaque origin, a per-frame nonce, an exact source and a transferred `MessagePort`.
 - Install and update accept only the exact `stremiox-<version>-windows-x64.zip` asset plus its `.sha256` sidecar.
+- Release archives are deterministic: recognized text files are normalized to LF, entries are sorted and `MANIFEST.json` records every embedded digest. Signed marketplace bytes are never rewritten.
+- Diagnostics never repair state, fetch artifacts or emit tokens, credentials or file contents.
 
-The full validation record is in `docs/STATUS.md` and `docs/PHASE14_STABILITY.md`.
+The full validation record is in `docs/STATUS.md`, `docs/PHASE14_STABILITY.md` and `docs/PHASE15_PRODUCT_POLISH.md`.
 
 ---
 
@@ -224,6 +229,8 @@ pnpm cli -- --help
 | [Project description](docs/PROJECT_DESCRIPTION.md) | Canonical short, medium and long descriptions |
 | [Status](docs/STATUS.md) | Implemented features, test totals and safety checks |
 | [Phase 14 stability](docs/PHASE14_STABILITY.md) | Release, self-update and control panel verification |
+| [Phase 15 product polish](docs/PHASE15_PRODUCT_POLISH.md) | Doctor, deterministic release, panel polish, site and marketplace curation |
+| [Marketplace publishers](docs/MARKETPLACE_PUBLISHERS.md) | Catalog signing, `featured` and source auditing |
 | [Local UI overlay](docs/PHASE8_LOCAL_UI_OVERLAY.md) | Overlay and proxy design |
 | [Themes](docs/PHASE9_THEMES.md) | Manifest format and composition |
 | [Extensions](docs/PHASE10_EXTENSIONS.md) | Sandbox and permission model |
@@ -236,7 +243,7 @@ pnpm cli -- --help
 
 ## Status
 
-Phases 1–14 are implemented and verified. The only planned command is `doctor`. StremioX currently targets Windows x64 and has been validated against Stremio Desktop `4.4.181`.
+Phases 1–15 are implemented and verified, including `doctor`. StremioX currently targets Windows x64 and has been validated against Stremio Desktop `4.4.181`.
 
 ## License
 

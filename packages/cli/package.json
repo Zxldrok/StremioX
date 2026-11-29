@@ -1,6 +1,6 @@
 {
   "name": "@stremiox/cli",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "private": true,
   "type": "module",
   "main": "dist/index.js",
@@ -20,6 +20,7 @@
   "dependencies": {
     "@stremiox/backup": "workspace:*",
     "@stremiox/core": "workspace:*",
+    "@stremiox/doctor": "workspace:*",
     "@stremiox/detector": "workspace:*",
     "@stremiox/extensions": "workspace:*",
     "@stremiox/marketplace": "workspace:*",

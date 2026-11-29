@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="StremioX adds themes, sandboxed extensions, a signed marketplace and an integrated control panel to the official Stremio Desktop app on Windows — reversibly and locally.">
+  <meta property="og:title" content="StremioX — Reversible customization for Stremio Desktop">
+  <meta property="og:description" content="Themes, extensions, a signed marketplace and an integrated control panel. Official app stays official.">
+  <meta property="og:image" content="https://raw.githubusercontent.com/Zxldrok/StremioX/main/docs/assets/stremiox-social-preview.png">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%237453e6'/%3E%3Ctext x='32' y='41' font-family='sans-serif' font-size='26' font-weight='700' text-anchor='middle' fill='white'%3ESX%3C/text%3E%3C/svg%3E">
+  <title>StremioX — Reversible customization for Stremio Desktop</title>
+  <link rel="stylesheet" href="./styles.css">
+  <script src="./script.js" defer></script>
+</head>
+<body>
+  <div class="aurora aurora-one" aria-hidden="true"></div>
+  <div class="aurora aurora-two" aria-hidden="true"></div>
+
+  <header class="site-header">
+    <a class="brand" href="#top" aria-label="StremioX home">
+      <span class="brand-mark">SX</span>
+      <span>StremioX</span>
+    </a>
+    <nav aria-label="Main navigation">
+      <a href="#features">Features</a>
+      <a href="#how">How it works</a>
+      <a href="#safety">Safety</a>
+      <a href="#marketplace">Marketplace</a>
+      <a class="nav-cta" href="https://github.com/Zxldrok/StremioX">GitHub</a>
+    </nav>
+  </header>
+
+  <main id="top">
+    <section class="hero">
+      <div class="hero-copy">
+        <p class="eyebrow"><span class="pulse"></span> Version 0.2.1 · Windows x64 · Stremio Desktop 4.4.181</p>
+        <h1>Make Stremio yours.<br><span>Keep it official.</span></h1>
+        <p class="lead">
+          StremioX adds themes, sandboxed extensions, a signed marketplace and an integrated control panel
+          to the real Stremio Desktop app. Every change is backed up, scoped and reversible.
+        </p>
+        <div class="install-block">
+          <div class="install-label">One command in PowerShell</div>
+          <div class="command-row">
+            <code id="install-command">iwr -useb https://raw.githubusercontent.com/Zxldrok/StremioX/main/install.ps1 | iex</code>
+            <button type="button" id="copy-install" aria-label="Copy install command">Copy</button>
+          </div>
+          <p class="install-note" id="copy-status">Verified ZIP + SHA-256 sidecar. No account or library data is read.</p>
+        </div>
+        <div class="hero-actions">
+          <a class="button primary" href="https://github.com/Zxldrok/StremioX/releases/tag/v0.2.1">Download v0.2.1</a>
+          <a class="button ghost" href="https://github.com/Zxldrok/StremioX#quick-start">Read the quick start</a>
+        </div>
+      </div>
+      <div class="hero-visual">
+        <img src="https://raw.githubusercontent.com/Zxldrok/StremioX/main/docs/assets/stremiox-banner.png" alt="StremioX banner: a reversible customization layer for Stremio Desktop">
+        <div class="visual-caption">Official shell · local overlay · namespaced state</div>
+      </div>
+    </section>
+
+    <section class="metrics" aria-label="Design principles">
+      <div><strong>0</strong><span>ASAR patches</span></div>
+      <div><strong>127.0.0.1</strong><span>Overlay binding only</span></div>
+      <div><strong>Ed25519</strong><span>Signed catalog sources</span></div>
+      <div><strong>1 click</strong><span>Full rollback</span></div>
+    </section>
+
+    <section id="features" class="section">
+      <div class="section-heading">
+        <p class="kicker">Features</p>
+        <h2>Everything runs through the official app.</h2>
+        <p>StremioX starts the real Stremio executable with a supported web UI URL. There is no replacement player, no forked client and no fork of the Stremio shell.</p>
+      </div>
+      <div class="card-grid">
+        <article class="card">
+          <div class="card-icon">✦</div>
+          <h3>The control panel</h3>
+          <p>Press <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>S</kbd> inside Stremio. Seven API-backed tabs manage the patch, marketplace, themes, extensions, settings, updates and diagnostics.</p>
+        </article>
+        <article class="card">
+          <div class="card-icon">◐</div>
+          <h3>CSS-only themes</h3>
+          <p>Validated packages compose into an isolated style layer, checked against the detected shell version and pinned UI build. JavaScript in themes is rejected.</p>
+        </article>
+        <article class="card">
+          <div class="card-icon">◇</div>
+          <h3>Sandboxed extensions</h3>
+          <p>Extensions declare explicit permissions and run in an opaque-origin iframe with a strict CSP: no network, storage, cookies or arbitrary DOM access.</p>
+        </article>
+        <article class="card">
+          <div class="card-icon">✓</div>
+          <h3>Signed marketplace</h3>
+          <p>HTTPS sources are pinned by public key. Catalogs cannot grant themselves trust; package bytes must match their published SHA-256 map before installation.</p>
+        </article>
+        <article class="card">
+          <div class="card-icon">↺</div>
+          <h3>Reversible by design</h3>
+          <p>A verified backup is created before any mutation. Remove the patch with one command; every managed target is restored from a checked backup.</p>
+        </article>
+        <article class="card">
+          <div class="card-icon">⌁</div>
+          <h3>Built-in doctor</h3>
+          <p><code>stremiox doctor</code> reports version, detection, patch state, backup integrity, overlay, marketplace provenance and release status. It is read-only and secret-free.</p>
+        </article>
+      </div>
+    </section>
+
+    <section id="how" class="section section-alt">
+      <div class="section-heading">
+        <p class="kicker">How it works</p>
+        <h2>Three commands from stock Stremio to customized Stremio.</h2>
+      </div>
+      <ol class="steps">
+        <li>
+          <span class="step-number">01</span>
+          <div>
+            <h3>Detect the real installation</h3>
+            <pre><code>stremiox detect --json</code></pre>
+            <p>Registry, shortcuts and executable identity are checked before any write is allowed.</p>
+          </div>
+        </li>
+        <li>
+          <span class="step-number">02</span>
+          <div>
+            <h3>Install the reversible layer</h3>
+            <pre><code>stremiox install --confirm</code></pre>
+            <p>A verified backup is created, a managed launcher is applied and the loopback overlay starts.</p>
+          </div>
+        </li>
+        <li>
+          <span class="step-number">03</span>
+          <div>
+            <h3>Customize and check</h3>
+            <pre><code>stremiox doctor --offline</code></pre>
+            <p>Browse signed packages, enable themes and confirm the installation is still healthy.</p>
+          </div>
+        </li>
+      </ol>
+    </section>
+
+    <section id="safety" class="section">
+      <div class="section-heading">
+        <p class="kicker">Safety</p>
+        <h2>Privacy is a design constraint, not a setting.</h2>
+      </div>
+      <div class="safety-grid">
+        <div class="safety-copy">
+          <p><strong>Local-first.</strong> The overlay binds only to the loopback interface and every control endpoint requires a generated token.</p>
+          <p><strong>No account access.</strong> StremioX never reads account, library or credential data, and never persists proxied payloads.</p>
+          <p><strong>Fail-closed distribution.</strong> Releases publish exactly one ZIP and its SHA-256 sidecar. Install and update stop on a missing or mismatched checksum.</p>
+          <p><strong>Deterministic archives.</strong> Text is normalized before packaging and a <code>MANIFEST.json</code> records every embedded file digest.</p>
+        </div>
+        <div class="safety-panel">
+          <div class="panel-bar"><span></span><span></span><span></span><strong>stremiox doctor</strong></div>
+          <pre><code>StremioX doctor 0.2.1 (full)
+Overall: OK
+OK    StremioX version: Running 0.2.1
+OK    Stremio Desktop: Detected Stremio 4.4.181
+OK    Backup integrity: Latest backup is intact
+OK    Loopback overlay: Responding on 127.0.0.1:11470
+OK    Signed sources: 1 source(s) have pinned keys
+OK    Release check: Up to date at 0.2.1</code></pre>
+          <div class="panel-foot">No secrets, no repairs, no downloads in diagnostic mode.</div>
+        </div>
+      </div>
+    </section>
+
+    <section id="marketplace" class="section section-alt">
+      <div class="section-heading">
+        <p class="kicker">Marketplace</p>
+        <h2>Discover packages without trusting the catalog blindly.</h2>
+        <p>The bundled community catalog is signed with a pinned Ed25519 key. Featured packages are part of the signed document, not an unsigned local override. Audits are read-only and never fetch.</p>
+      </div>
+      <div class="command-grid">
+        <pre><code>stremiox marketplace sources add-default --confirm
+stremiox marketplace sources refresh
+stremiox marketplace sources audit --json
+stremiox marketplace install aurora-accent --source community --confirm</code></pre>
+        <div class="command-notes">
+          <p><strong>Local by default.</strong> Installs and updates stay local unless <code>--source</code> is given.</p>
+          <p><strong>Verified bytes.</strong> Remote files are downloaded only on explicit install/update and checked against the signed hash map.</p>
+          <p><strong>Auditable provenance.</strong> Trust, key IDs, signature counts and cache state are visible in one command.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="cta">
+      <div>
+        <h2>Ready to try it?</h2>
+        <p>Windows x64 · Stremio Desktop 4.4.181 · MIT licensed.</p>
+      </div>
+      <a class="button primary" href="https://github.com/Zxldrok/StremioX/releases/tag/v0.2.1">Get the release</a>
+    </section>
+  </main>
+
+  <footer>
+    <div class="footer-brand"><span class="brand-mark">SX</span> StremioX</div>
+    <p>Independent project. Not affiliated with Stremio. Official Stremio Desktop remains official.</p>
+    <nav aria-label="Footer links">
+      <a href="https://github.com/Zxldrok/StremioX">Repository</a>
+      <a href="https://github.com/Zxldrok/StremioX/releases">Releases</a>
+      <a href="https://github.com/Zxldrok/StremioX/blob/main/docs/STATUS.md">Status</a>
+    </nav>
+  </footer>
+</body>
+</html>

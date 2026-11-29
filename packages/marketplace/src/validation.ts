@@ -315,6 +315,7 @@ export function parseMarketplaceEntry(value: unknown, index: number): Marketplac
     license: readText(value.license, `${label}.license`, 80),
     homepage: readText(value.homepage, `${label}.homepage`, 300),
     category: readText(value.category, `${label}.category`, 80),
+    ...(value.featured === true ? { featured: true } : {}),
     changelog: readText(value.changelog, `${label}.changelog`, 2000),
     publishedAt,
     size,

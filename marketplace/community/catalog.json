@@ -17,6 +17,7 @@
         "license": "MIT",
         "homepage": "https://github.com/Zxldrok/StremioX",
         "category": "appearance",
+        "featured": true,
         "changelog": "Initial signed community release.",
         "publishedAt": "2026-11-29T00:00:00.000Z",
         "size": 595,
@@ -49,7 +50,7 @@
     {
       "keyId": "community-2026",
       "algorithm": "ed25519",
-      "value": "692b951cdc9369b063aab3035d8ed7d9f66f11ee2175813e2f3bc6391451363d37d1a1b8a3b5463d438c98a27609db054a81af86912a743de1c8c3fcbd2ea807"
+      "value": "48e9cf4eb4f012e00877938926b9d6fe4405f2fae6d64e60b94f974cd0743c1bb7e0d46af14aecd0caed5635cca487e06a98cf340d06d320369c76b72dc91202"
     }
   ]
 }

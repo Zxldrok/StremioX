@@ -55,6 +55,8 @@ export interface MarketplaceEntry {
   license: string | null;
   homepage: string | null;
   category: string | null;
+  /** Curated by the catalog publisher. Only trusted signed catalogs should set it. */
+  featured?: boolean;
   changelog: string | null;
   publishedAt: string;
   size: number;
@@ -351,4 +353,38 @@ export interface SourcesRefreshResult {
   offline: boolean;
   reason: string;
   outcomes: SourceRefreshOutcome[];
+}
+
+export type SourceAuditStatus = "healthy" | "attention" | "disabled";
+
+export interface SourceAuditEntry {
+  name: string;
+  url: string;
+  label: string | null;
+  homepage: string | null;
+  trust: SourceTrust;
+  enabled: boolean;
+  keyIds: string[];
+  minSignatures: number;
+  priority: number;
+  cachedAt: string | null;
+  signedEntries: number;
+  envelopeDigest: string | null;
+  findings: string[];
+  status: SourceAuditStatus;
+}
+
+export interface SourcesAuditResult {
+  generatedAt: string;
+  status: "ok" | "attention";
+  localCatalogAvailable: boolean;
+  sources: SourceAuditEntry[];
+  summary: {
+    total: number;
+    healthy: number;
+    attention: number;
+    disabled: number;
+    cached: number;
+  };
+  message: string;
 }

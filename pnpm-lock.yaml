@@ -38,6 +38,9 @@ importers:
       '@stremiox/detector':
         specifier: workspace:*
         version: link:../detector
+      '@stremiox/doctor':
+        specifier: workspace:*
+        version: link:../doctor
       '@stremiox/extensions':
         specifier: workspace:*
         version: link:../extensions
@@ -61,6 +64,24 @@ importers:
       '@stremiox/core':
         specifier: workspace:*
         version: link:../core
+
+  packages/doctor:
+    dependencies:
+      '@stremiox/backup':
+        specifier: workspace:*
+        version: link:../backup
+      '@stremiox/core':
+        specifier: workspace:*
+        version: link:../core
+      '@stremiox/detector':
+        specifier: workspace:*
+        version: link:../detector
+      '@stremiox/marketplace':
+        specifier: workspace:*
+        version: link:../marketplace
+      '@stremiox/patcher':
+        specifier: workspace:*
+        version: link:../patcher
 
   packages/extensions:
     dependencies:
@@ -88,6 +109,9 @@ importers:
       '@stremiox/core':
         specifier: workspace:*
         version: link:../core
+      '@stremiox/doctor':
+        specifier: workspace:*
+        version: link:../doctor
       '@stremiox/extensions':
         specifier: workspace:*
         version: link:../extensions
