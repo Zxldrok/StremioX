@@ -24,7 +24,7 @@
 
 StremioX adds themes, sandboxed extensions, a signed marketplace and an integrated control panel to the real Stremio experience. It does not replace Stremio with another player, does not fork the application and does not read account, library or credential data. Every change is backed up, scoped to StremioX-managed state and reversible.
 
-> Current release: **0.2.2** · Verified with Stremio Desktop **4.4.181** · `doctor` and PowerShell completion are available. · [Project site](https://zxldrok.github.io/StremioX/)
+> Current release: **0.3.0** · Verified with Stremio Desktop **4.4.181** · Community Marketplace, `doctor` and PowerShell completion are available. · [Project site](https://zxldrok.github.io/StremioX/)
 
 ---
 
@@ -48,10 +48,10 @@ In PowerShell:
 iwr -useb https://raw.githubusercontent.com/Zxldrok/StremioX/main/install.ps1 | iex
 ```
 
-The installer detects Stremio, downloads the verified `v0.2.2` release, installs a portable Node.js runtime if needed, creates the global `stremiox` command and verifies it. The published archive SHA-256 is:
+The installer detects Stremio, downloads the verified `v0.3.0` release, installs a portable Node.js runtime if needed, creates the global `stremiox` command and verifies it. The published archive SHA-256 is:
 
 ```text
-e04e568fd566c2242101a225c83602e6557916096fa3283cb220a6a5154b4f5f
+8b6f5f2e0466d68d3006221d0533238262eb72e170d03ae4c7d8cfd998bac7f5
 ```
 
 Remove the customization with `stremiox uninstall --confirm`. Remove StremioX itself with:
