@@ -70,7 +70,7 @@ Last updated: 2026-11-29
 
 Current totals after all phases: `pnpm test` → **113 tests, 110 passed, 3 skipped** (core 5, detector 9, themes 9, extensions 12, backup 12 pass + 2 skip, marketplace 22 pass + 1 skip, overlay 15, patcher 8, doctor 5, cli 13). All three skips are Windows `EPERM` on file-symlink creation in tests; junction/hardlink cases are covered and rejected.
 
-Local workspace version is `0.2.2` for the completion feature; it is **not published yet**. The published release remains `v0.2.1`, and its checksums below are unchanged.
+Version `0.2.2` is the completion release being published from this commit; publication evidence is recorded below once the release workflow completes. The `v0.2.1` checksums below remain the evidence for the previous release.
 
 Published v0.2.1 archive SHA-256: `71c68efa68403aad9293f4a16b7b4f29b20040b11b96db9f318563634bb9ed92`. Published sidecar SHA-256: `e0a5d13a02624ba3fb49a69f5937581968696b575d8e4c9b166ae63738a9db48`. The CI-built asset digest matched the deterministic local build; the release has exactly the ZIP and its `.sha256` sidecar.
 

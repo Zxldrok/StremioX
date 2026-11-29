@@ -24,7 +24,7 @@
 
 StremioX adds themes, sandboxed extensions, a signed marketplace and an integrated control panel to the real Stremio experience. It does not replace Stremio with another player, does not fork the application and does not read account, library or credential data. Every change is backed up, scoped to StremioX-managed state and reversible.
 
-> Current release: **0.2.1** · Verified with Stremio Desktop **4.4.181** · `doctor` is available. · [Project site](https://zxldrok.github.io/StremioX/)
+> Current release: **0.2.2** · Verified with Stremio Desktop **4.4.181** · `doctor` and PowerShell completion are available. · [Project site](https://zxldrok.github.io/StremioX/)
 
 ---
 
@@ -48,10 +48,10 @@ In PowerShell:
 iwr -useb https://raw.githubusercontent.com/Zxldrok/StremioX/main/install.ps1 | iex
 ```
 
-The installer detects Stremio, downloads the verified `v0.2.1` release, installs a portable Node.js runtime if needed, creates the global `stremiox` command and verifies it. The published archive SHA-256 is:
+The installer detects Stremio, downloads the verified `v0.2.2` release, installs a portable Node.js runtime if needed, creates the global `stremiox` command and verifies it. The published archive SHA-256 is:
 
 ```text
-71c68efa68403aad9293f4a16b7b4f29b20040b11b96db9f318563634bb9ed92
+e04e568fd566c2242101a225c83602e6557916096fa3283cb220a6a5154b4f5f
 ```
 
 Remove the customization with `stremiox uninstall --confirm`. Remove StremioX itself with:
@@ -93,11 +93,11 @@ stremiox uninstall --confirm           # restore the patch and stop the overlay
 | `themes list \| install \| enable \| disable \| uninstall` | Implemented |
 | `extensions list \| install \| enable \| disable \| uninstall` | Implemented |
 | `marketplace browse \| show \| overview \| install \| update \| remove \| sources \| sources audit` | Implemented — `market` is an alias |
-| `completion powershell` / `completion pwsh` | Implemented in the source tree — static offline completer, planned for `0.2.2` (not yet published) |
+| `completion powershell` / `completion pwsh` | Implemented — static offline completer |
 
-Do not rely on commands marked **Planned**. The published `v0.2.1` installer does not include `completion`; it will be available after `v0.2.2` is released.
+Do not rely on commands marked **Planned**.
 
-To enable completion from a source checkout or a future `0.2.2` install:
+To enable completion:
 
 ```powershell
 stremiox completion powershell | Set-Content -Encoding UTF8 (Join-Path $HOME 'Documents/WindowsPowerShell/stremiox.completion.ps1')
@@ -255,7 +255,7 @@ pnpm cli -- --help
 
 ## Status
 
-Phases 1–15 are implemented and verified, including `doctor`. Phase 16 (PowerShell completion) is implemented and tested in the source tree for the unpublished `0.2.2` version. StremioX currently targets Windows x64 and has been validated against Stremio Desktop `4.4.181`.
+Phases 1–16 are implemented and verified, including `doctor` and static PowerShell completion. StremioX currently targets Windows x64 and has been validated against Stremio Desktop `4.4.181`.
 
 ## License
 
