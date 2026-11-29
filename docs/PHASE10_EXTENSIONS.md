@@ -59,7 +59,7 @@ Rules:
 - `files.assets` allows a small set of static image and font extensions; HTML and executable files are rejected.
 - Paths must be relative, forward-slash separated, and cannot contain traversal segments or reserved Windows names.
 - `requires` may name other extension ids. Cycles are rejected, and dependencies are always composed before dependents.
-- `integrity` optionally maps declared relative paths to SHA-256 hex hashes. Installed and enabled copies are re-hashed when hashes are declared.
+- `integrity` is optional for legacy `extensions install` (bare SHA-256 hex or `sha256:<hex>`), but the Marketplace requires it for every file. Installed and enabled copies are re-hashed when hashes are declared, and `list` marks a package invalid when a declared hash no longer matches or no hashes exist.
 
 Install-time source scanning rejects `eval`, `Function`, `importScripts`, `fetch`, `XMLHttpRequest`, storage APIs, `document.cookie`, parent/top/window document or location access, and direct `postMessage` calls. The runtime supplies its own `postMessage` bridge, so extensions cannot forge messages for other actions.
 
@@ -85,6 +85,8 @@ Each extension's source is base64-encoded into a hidden sandboxed iframe with `a
 - `showNotice(text)` when the `notice` permission is present.
 
 Parent-side actions are permission-gated again before any badge or notice is created.
+
+The message protocol is hardened: each frame receives an unguessable nonce, the parent requires `event.origin === "null"` and `event.source === iframe.contentWindow`, replies travel over a transferred `MessagePort` instead of a wildcard `targetOrigin`, and the frame is destroyed on any navigation, reload, nonce mismatch, or unexpected message. Generated scripts escape `</script>`, U+2028, and U+2029.
 
 The CLI `overlay serve` refreshes `%APPDATA%\StremioX\extensions\context.json` from the detected shell version and active UI build, alongside the theme context.
 
@@ -121,7 +123,7 @@ node --import tsx packages\cli\src\index.ts extensions list --json
 - Enable checks every dependency and rejects missing, invalid, cyclic, or incompatible extensions.
 - Disabling an extension also disables enabled extensions that depend on it; enabling an extension activates missing dependencies in dependency-first order.
 - State is written atomically through `@stremiox/core`. Uninstall rolls the state back if the managed package cannot be moved to recovery storage.
-- Composition never mutates package files. If an enabled extension is invalid, no extension CSS or JavaScript is emitted and the issue is reported in the generated assets and CLI list output.
+- Composition never mutates package files. If one enabled extension is invalid (or depends on an invalid extension), only that extension is skipped; CSS/JS from the other enabled packages still compose. The issue is reported in the generated assets and CLI list output. Composed CSS neutralizes `@import` and network `url()` values while allowing relative and `data:` URLs.
 - Extension source runs only in a hidden sandboxed iframe. The generated parent-side runtime is the only component allowed to update the badge or create notices.
 
 ## Verification
@@ -130,8 +132,8 @@ Repository checks:
 
 - `pnpm build` — passed for all 8 buildable workspace packages.
 - `pnpm typecheck` — passed.
-- `pnpm test` — 33/33 tests passed. Extension tests cover parsing, permission rejection, forbidden source rejection, dependency ordering, install/list/enable/compose/disable/uninstall/recovery, and dangerous JavaScript refusal.
-- Overlay tests are 5/5. The new integration test verifies that an enabled extension produces a sandboxed runtime in `/stremiox/inject.js`, including CSP text, extension id, badge action, and valid JavaScript syntax.
+- `pnpm test` — 33/33 at this phase; final suite 85 tests (82 passed, 3 Windows symlink skips). Extension tests (12/12) cover parsing, permission rejection, forbidden source rejection, dependency ordering, install/list/enable/compose/disable/uninstall/recovery, dangerous JavaScript refusal, id/path validation, CSS sanitization, integrity verification, degraded composition, forged postMessage/nonce/navigation denial, and script escaping.
+- Overlay tests are 13/13, including an integration test that verifies an enabled extension produces a sandboxed runtime in `/stremiox/inject.js`, with CSP text, extension id, badge action, and valid JavaScript syntax.
 - `pnpm validate:overlay` — passed with real `stremio.exe` `4.4.181`; official assets, both injection assets, loopback proxy, `/settings` 200 response, and window title were verified.
 
 CLI smoke test used an isolated `APPDATA`, `LOCALAPPDATA`, `USERPROFILE`, `TEMP`, and `TMP`. It verified:
@@ -146,12 +148,12 @@ No real Stremio extension state was created. `%APPDATA%\StremioX\extensions` and
 
 ## Known limitations
 
-- Extensions are local directories only; there is no marketplace or remote signed source.
+- Extensions are local directories only; the local/offline marketplace is in `docs/PHASE11_MARKETPLACE.md`, and remote signed sources are still not implemented.
 - The API does not expose Stremio library, account, playback, add-on, or settings data.
 - Static assets are declared but are not yet served through a dedicated extension asset route.
-- There is no `extensions update` command; reinstalling requires uninstall first.
+- There is no legacy `extensions update` command; `marketplace update <id>` handles catalog packages, otherwise reinstalling requires uninstall first.
 - CSS compatibility is declared by manifest; selector validation against a UI build is not automated.
 
 ## Next step
 
-Implement a local marketplace catalog that verifies manifests and hashes before installation, then add `doctor` and update checks.
+The local marketplace catalog is implemented in `docs/PHASE11_MARKETPLACE.md`; the remaining step is `doctor` and global update checks.

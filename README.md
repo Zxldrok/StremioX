@@ -2,7 +2,7 @@
 
 Customization toolkit for the **official Stremio Desktop application on Windows**.
 
-> Phases 3–10 are complete: foundations, detection, backup/restore, `--webui-url` runtime validation, reversible launcher/shortcut patch strategies, a local UI overlay with asset cache and loopback proxy, version-aware CSS themes, and sandboxed local extensions. Marketplace, `doctor`, and update checks are **not implemented**. Only commands explicitly marked implemented below are safe to use.
+> Phases 3–11 are complete: foundations, detection, backup/restore, `--webui-url` runtime validation, reversible launcher/shortcut patch strategies, a local UI overlay with asset cache and loopback proxy, version-aware CSS themes, sandboxed local extensions, and a local/offline marketplace. Only the marketplace's per-package `update` is implemented; `doctor` and global `update --check` are **not implemented**. Only commands explicitly marked implemented below are safe to use.
 
 ## Goals
 
@@ -22,7 +22,7 @@ Customization toolkit for the **official Stremio Desktop application on Windows*
 - The proxy reaches that server through the loopback alias `127.0.0.2` and verifies it before forwarding traffic.
 - No Stremio ASAR entrypoint was found in the installed application.
 
-See `docs/PHASE1_ANALYSIS.md` for evidence, `docs/PHASE2_ARCHITECTURE.md` for the proposed module layout, `docs/PHASE8_LOCAL_UI_OVERLAY.md` for overlay design and validation evidence, `docs/PHASE9_THEMES.md` for themes, and `docs/PHASE10_EXTENSIONS.md` for the sandboxed extension system.
+See `docs/PHASE1_ANALYSIS.md` for evidence, `docs/PHASE2_ARCHITECTURE.md` for the proposed module layout, `docs/PHASE8_LOCAL_UI_OVERLAY.md` for overlay design and validation evidence, `docs/PHASE9_THEMES.md` for themes, `docs/PHASE10_EXTENSIONS.md` for the sandboxed extension system, and `docs/PHASE11_MARKETPLACE.md` for the local marketplace. `docs/STATUS.md` records the currently verified commands and evidence.
 
 ## Requirements
 
@@ -69,8 +69,8 @@ pnpm cli -- --help
 | `overlay serve` | Internal (foreground server used by `start`) |
 | `themes list\|install\|enable\|disable\|uninstall` | Implemented (CSS themes only) |
 | `extensions list\|install\|enable\|disable\|uninstall` | Implemented (local sandboxed extensions) |
-| `marketplace *` | Planned |
-| `update --check` | Planned |
+| `marketplace browse\|show\|install\|update\|remove\|sources` | Implemented (local/offline catalog only; alias `market`) |
+| `update --check` (global) | Planned |
 
 Do not rely on any command marked **Planned**.
 
@@ -106,9 +106,25 @@ pnpm cli -- extensions uninstall badge-note --confirm
 
 See `docs/PHASE10_EXTENSIONS.md` for the permission model, sandbox details, and validation evidence.
 
+## Marketplace (local/offline)
+
+The marketplace reads a local catalog under `%APPDATA%\StremioX\marketplace`. It never downloads a URL: `sources refresh` is an explicit offline no-op, and remote sources are recorded as metadata only. Every package must declare complete SHA-256 integrity hashes; installation verifies them and then delegates to the same theme/extension installers used by the CLI. Mutations require `--confirm` and write an append-only JSONL audit log.
+
+```powershell
+pnpm cli -- marketplace browse --json
+pnpm cli -- marketplace show violet-accent --json
+pnpm cli -- marketplace sources list --json
+pnpm cli -- marketplace install violet-accent --confirm --shell-version 4.4.181 --ui-build d81e11 --json
+pnpm cli -- marketplace update violet-accent --check --json
+pnpm cli -- marketplace update violet-accent --confirm --json
+pnpm cli -- marketplace remove violet-accent --confirm --json
+```
+
+`market` is an alias for `marketplace`. `update --check` is read-only; the applied `update` keeps the old package in `.trash` and rolls back on failure. Signed remote catalogs are not implemented. See `docs/PHASE11_MARKETPLACE.md`.
+
 ## Safety
 
-StremioX must create and verify a backup before any mutation. The detector reads installation metadata only. It does not read Stremio user data.
+StremioX must create and verify a backup before any mutation. The detector reads installation metadata only. It does not read Stremio user data. Backup/restore targets are restricted to StremioX-managed shortcuts and launcher, links are rejected, and the process check is repeated immediately before each write. The overlay requires a token on every control endpoint, forwards an allowlist of headers with timeouts, and rejects self-loops by host **and** port. Extension messages require an opaque origin, a per-frame nonce, an exact source, and a transferred `MessagePort`.
 
 ## Roadmap
 
@@ -122,9 +138,9 @@ StremioX must create and verify a backup before any mutation. The detector reads
 8. Local UI overlay, asset cache, and loopback proxy — implemented.
 9. Themes — implemented.
 10. Sandboxed local extensions — implemented.
-11. Marketplace.
-12. Documentation and release.
+11. Local/offline marketplace — implemented.
+12. Documentation, `doctor`, global update checks, and release.
 
 ## License
 
-MIT
+MIT — see `LICENSE`.

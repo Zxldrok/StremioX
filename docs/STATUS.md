@@ -6,7 +6,7 @@ Last updated: 2026-11-29
 
 | Feature | Evidence |
 | --- | --- |
-| pnpm TypeScript workspace with `core`, `detector`, `backup`, `overlay`, and `cli` packages | `pnpm install`, `pnpm build`, `pnpm typecheck` succeed |
+| pnpm TypeScript workspace with `core`, `detector`, `backup`, `patcher`, `overlay`, `themes`, `extensions`, `marketplace`, and `cli` packages (10 projects) | `pnpm install --frozen-lockfile`, `pnpm build`, `pnpm typecheck` succeed |
 | Core filesystem/hash/version/config helpers | Unit tests pass |
 | Windows Stremio detector | Unit tests pass with injected fixtures |
 | Real installation detection | `pnpm cli -- detect` found Stremio `4.4.181` at the expected LNV path |
@@ -22,7 +22,7 @@ Last updated: 2026-11-29
 | Reversible managed-launcher strategy | Unit tests and isolated CLI apply/status/remove smoke test pass |
 | Reversible shortcut-arguments strategy | Unit tests and isolated CLI apply/remove smoke test pass |
 | Active patch status | `status --json` verified in isolated CLI smoke test |
-| Local overlay server with HTML patching, asset allowlist, and SHA-256 cache | Overlay unit/integration tests pass; 33/33 repository tests pass after extensions |
+| Local overlay server with HTML patching, asset allowlist, and SHA-256 cache | Overlay unit/integration tests pass (13/13 in the final suite) |
 | Loopback proxy with Stremio backend verification | End-to-end validation reports `/settings` → `200` via `127.0.0.2:11470` |
 | Overlay CLI `start` / `status` / `stop` | Isolated CLI smoke test on port `11479` passed |
 | Official shell end-to-end overlay validation | `pnpm validate:overlay` passed with real `stremio.exe` `4.4.181` |
@@ -40,13 +40,20 @@ Last updated: 2026-11-29
 | Deterministic extension CSS/JS composition with dependency ordering | Unit test verifies dependencies are emitted before dependents |
 | Enabled extensions injected into the official overlay shell | Overlay integration test verifies sandboxed runtime appears in `/stremiox/inject.js` |
 | Example extension package | `examples/extensions/badge-note` installed, enabled, disabled, and uninstalled in an isolated `APPDATA` |
-| Full repository validation after extensions | `pnpm build`, `pnpm typecheck`, `pnpm test` 33/33, and `pnpm validate:overlay` all pass |
+| Full repository validation after extensions | `pnpm build`, `pnpm typecheck`, `pnpm test`, `pnpm validate:webui`, and `pnpm validate:overlay` all pass |
+| Hardened backup/restore and patching | Managed-target allowlist, link/junction/hardlink rejection, hash and process re-checks before each write, non-Windows fail-closed, conservative version range; focused tests pass in `backup`, `patcher`, `detector`, and `core` |
+| Hardened overlay proxy/daemon/assets | Token on every `/stremiox/*` control/injection endpoint, header allowlist, request/response timeouts, host+port self-loop guard, PID/orphan handling, HTTPS-only cache with quota/single-flight; 13 overlay tests pass |
+| Hardened theme/extension packages | Safe install paths, degraded composition, CSS network-URL sanitization, integrity helpers, opaque-origin + nonce + `MessagePort` sandbox; 9 theme and 12 extension tests pass |
+| Local marketplace (`@stremiox/marketplace`) | 15 tests (14 pass, 1 Windows symlink skip); isolated CLI smoke verified browse/show/sources/install/update `--check`/applied update/remove |
+| MIT license and Windows CI | `LICENSE` added; `.github/workflows/ci.yml` runs install/build/typecheck/test on `windows-latest` |
+
+Current totals after all phases: `pnpm test` → **85 tests, 82 passed, 3 skipped** (core 5, detector 9, themes 9, extensions 12, backup 14, marketplace 15, overlay 13, patcher 8). All three skips are Windows `EPERM` on file-symlink creation in tests; junction/hardlink cases are covered and rejected.
 
 ## Not implemented
 
 - `doctor`
-- Marketplace commands
-- Update checks
+- Global `update --check`
+- Signed remote marketplace catalogs, remote fetching, or trust verification (`trust` is metadata only)
 - Any mutation of Stremio installation files
 
 ## Safety status
@@ -63,8 +70,13 @@ Last updated: 2026-11-29
 - Extension code runs in a hidden iframe with `allow-scripts` only and a CSP that blocks connections, images, forms, navigation targets, plugins, nested frames, and external scripts.
 - Extension enable/disable writes only `%APPDATA%\StremioX\state.json`; uninstall requires `--confirm` and keeps the package in `.trash`.
 - No real `%APPDATA%\StremioX\extensions` directory or `%APPDATA%\StremioX\state.json` was created by extension testing.
-- Restore is guarded by: backup verification, explicit `--confirm`, a running-process check, and an automatic pre-restore safety backup.
+- Restore is guarded by: backup verification, explicit `--confirm`, a running-process check repeated before every write, hash checks, a managed-target allowlist, and an automatic pre-restore safety backup. Non-Windows hosts refuse restore/patching instead of assuming Stremio is closed.
 - The isolated CLI restore test used a temporary `APPDATA` and a temporary target file. It did not touch Stremio or real shortcuts.
+- The overlay proxy forwards only an allowlist of headers, strips credentials/cookies/forwarding headers, enforces request/response timeouts, and rejects a self-loop only when host **and** port match the listener (the legitimate `127.0.0.1:11470` → `127.0.0.2:11470` path remains available).
+- Overlay source URLs are HTTPS-only by default, redirects are not followed, and cached assets are byte/quota limited, hash-verified, and single-flight.
+- Theme/extension install rejects symlinks, junctions, and hardlinks; a single invalid enabled package is skipped without dropping the other packages' CSS/JS. Composed CSS neutralizes `@import` and network `url()` values.
+- Extension frames require `event.origin === "null"`, a per-frame nonce, an exact `event.source`, and a transferred `MessagePort`; they are destroyed on any navigation or protocol violation.
+- The marketplace never fetches a URL, requires complete SHA-256 hashes for every catalog package, records accepted/rejected/rolled-back decisions in an append-only JSONL audit log, and delegates installation/removal to the existing theme/extension APIs.
 
 ## Commands used for verification
 
@@ -102,4 +114,17 @@ node --import tsx packages\cli\src\index.ts extensions list --json
 node --import tsx packages\cli\src\index.ts extensions disable badge-note --json
 node --import tsx packages\cli\src\index.ts extensions uninstall badge-note --confirm --json
 node --import tsx packages\cli\src\index.ts extensions list --json
+node tools\smoke-marketplace.mjs
+node --import tsx packages\cli\src\index.ts marketplace browse --json
+node --import tsx packages\cli\src\index.ts marketplace show violet-accent --json
+node --import tsx packages\cli\src\index.ts marketplace sources list --json
+node --import tsx packages\cli\src\index.ts marketplace sources add local https://example.invalid/catalog.json --confirm --json
+node --import tsx packages\cli\src\index.ts marketplace sources refresh --json
+node --import tsx packages\cli\src\index.ts marketplace sources remove local --confirm --json
+node --import tsx packages\cli\src\index.ts marketplace install violet-accent --confirm --shell-version 4.4.181 --ui-build d81e11 --json
+node --import tsx packages\cli\src\index.ts marketplace update violet-accent --check --json
+node --import tsx packages\cli\src\index.ts marketplace update violet-accent --confirm --json
+node --import tsx packages\cli\src\index.ts marketplace remove violet-accent --confirm --json
 ```
+
+All CLI smoke commands used a temporary `APPDATA` / `LOCALAPPDATA` / `USERPROFILE` / `TEMP` / `TMP`. `tools/smoke-marketplace.mjs` creates the local fixture inside that isolated root before the marketplace commands run.

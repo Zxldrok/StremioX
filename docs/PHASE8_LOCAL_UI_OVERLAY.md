@@ -14,7 +14,7 @@ The overlay:
 - proxies all other requests to the real loopback Stremio server;
 - exposes token-protected control endpoints for start/status/stop.
 
-Themes and sandboxed local extensions are implemented in later phases. The marketplace, `doctor`, and update checks remain unimplemented.
+Themes, sandboxed local extensions, and a local/offline marketplace are implemented in later phases. `doctor` and global update checks remain unimplemented.
 
 ## 2. Request flow
 
@@ -48,7 +48,9 @@ Therefore the overlay resolves the backend through these loopback targets, in or
 1. `127.0.0.2:11470` — reaches Stremio's `0.0.0.0:11470` listener without leaving the host;
 2. `127.0.0.1:11471`–`11474` and `127.0.0.2:11471`–`11474` — fallback ports.
 
-Each discovered target is verified with a harmless `GET /` request. A target is accepted only when it returns a redirect whose `Location` contains `streamingServer=`. An explicit `--backend-port` bypasses discovery and uses `127.0.0.1` with that port.
+Each discovered target is verified with a harmless `GET /` request. A target is accepted only when it returns a redirect whose `Location` contains `streamingServer=`. An explicit `--backend-port` skips port scanning but is still signature-verified before use.
+
+The proxy's self-loop guard compares host **and** port: the legitimate `127.0.0.1:11470` → `127.0.0.2:11470` path is allowed, while a target on the overlay's own host and port (or any loopback target when the overlay binds a wildcard address) is refused with `502 stremiox-backend-self-loop`.
 
 ## 4. Cache and customization layout
 
@@ -64,7 +66,7 @@ Each discovered target is verified with a harmless `GET /` request. A target is 
     overlay.log          detached daemon stdout/stderr
 ```
 
-Only known official paths are fetched: `/`, `blob.js?ver=<build>`, `blob.css?ver=<build>`, `/images/*`, and `/favicon.ico`. Path traversal, credentials, and non-http(s) source URLs are rejected. Cached bytes are hash-verified; if upstream fetch fails and a valid cache entry exists, the stale copy is served.
+Only known official paths are fetched: `/`, `blob.js?ver=<build>`, `blob.css?ver=<build>`, `/images/*`, and `/favicon.ico`. Source URLs are HTTPS-only by default (plain HTTP only via an explicit local-test opt-in), credentials and redirects are rejected, and fetches are byte/quota limited, hash-verified, and single-flight. If upstream fetch fails and a valid cache entry exists, the stale copy is served. `immutable` cache headers are used only when the `ver` value is a pinned hash.
 
 The default injection adds a small `STREMIOX` badge and reports `/stremiox/rendered` so validation can confirm JavaScript execution. `custom.css` and `custom.js` are appended after that marker.
 
@@ -77,7 +79,7 @@ pnpm cli -- overlay stop [--json]
 pnpm validate:overlay
 ```
 
-`overlay start` refuses to run while `stremio.exe` or `stremio-runtime.exe` is active. It spawns a detached local server and polls `/stremiox/health` using a generated token. `overlay stop` posts to `/stremiox/shutdown` with that token and clears the state file only after the port stops responding.
+`overlay start` refuses to run while `stremio.exe` or `stremio-runtime.exe` is active. It spawns a detached local server, persists the child PID, polls `/stremiox/health` using a generated token and schema check, kills an orphan on timeout, and serializes start/stop. Every `/stremiox/*` control and injection endpoint requires that token (header or query); health is GET-only. `overlay stop` posts to `/stremiox/shutdown` with the token, flushes the response, and clears the state file only after the port stops responding.
 
 `overlay serve` is the internal foreground command used by `start`; it is not intended for direct user invocation.
 
@@ -95,14 +97,16 @@ pnpm validate:overlay
 
 ## 7. Verification evidence
 
-Repository checks:
+Repository checks at this phase were `pnpm install`, `pnpm build`, `pnpm typecheck`, and `pnpm test` (23/23 at that time). The final suite after the P0 hardening and Marketplace is:
 
 ```text
-pnpm install   -> ok
-pnpm build     -> ok
-pnpm typecheck -> ok
-pnpm test      -> 23/23 tests pass
+pnpm install --frozen-lockfile -> ok
+pnpm build                     -> ok
+pnpm typecheck                 -> ok
+pnpm test                      -> 85 tests, 82 passed, 3 skipped (Windows symlink EPERM)
 ```
+
+Overlay tests: 13/13, including token denial, header stripping, backend timeout/error, backend signature/coalescing, cache hash/quota/single-flight, and both self-loop cases (same host+port rejected; distinct loopback alias on the same port allowed).
 
 Isolated CLI smoke test (temporary `APPDATA`, port `11479`):
 
@@ -141,9 +145,12 @@ STATUS_AFTER=error
   "activeBackendHost": "127.0.0.2",
   "activeBackendPort": 11470,
   "proxyChecks": { "settingsStatus": 200 },
+  "healthTokenOk": true,
   "windowTitle": "Stremio - Freedom to Stream"
 }
 ```
+
+Re-verified on 2026-11-29 after the security hardening: `pnpm validate:overlay` returned `status: passed` with `proxySettingsOk: true`, `settingsStatus: 200`, `healthTokenOk: true`, and no `stremio.exe` left running. This confirms the host+port self-loop fix did not break the real `127.0.0.1:11470` → `127.0.0.2:11470` path.
 
 The request log confirms `/blob.js?ver=d81e11`, `/blob.css?ver=d81e11`, `/stremiox/inject.css`, `/stremiox/inject.js`, and `/stremiox/rendered?marker=overlay-js`. The official shell window title confirms that the page rendered.
 
@@ -153,7 +160,9 @@ The request log confirms `/blob.js?ver=d81e11`, `/blob.css?ver=d81e11`, `/stremi
 - No real Stremio account, library, settings, cache, or credential data was read. Validation used temporary directories only.
 - The overlay listens solely on `127.0.0.1`; backend connections stay inside loopback addresses.
 - The proxy streams official UI traffic but does not inspect or persist account/library payloads.
-- Control endpoints require a token generated per overlay start.
+- Every `/stremiox/*` control and injection endpoint requires a token generated per overlay start; health is GET-only and schema-validated.
+- The proxy forwards only an allowlist of headers, dropping cookies, authorization, origin/referrer, forwarding headers, and the overlay token; request/response timeouts prevent hung clients.
+- A non-loopback bind requires an explicit opt-in; by default the overlay listens only on `127.0.0.1`.
 - Closing Stremio is required before `overlay start`; validation terminates only the process tree it spawned.
 
 ## 9. Screenshots
@@ -174,4 +183,4 @@ node tools\capture-overlay.mjs
 
 ## 10. Next step
 
-Themes are implemented in `docs/PHASE9_THEMES.md`, and sandboxed local extensions are implemented in `docs/PHASE10_EXTENSIONS.md`. The next step is the local marketplace layer.
+Themes are implemented in `docs/PHASE9_THEMES.md`, sandboxed local extensions in `docs/PHASE10_EXTENSIONS.md`, and the local/offline marketplace in `docs/PHASE11_MARKETPLACE.md`. The remaining step is `doctor` and global update checks.

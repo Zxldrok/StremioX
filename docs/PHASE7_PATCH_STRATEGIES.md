@@ -1,6 +1,6 @@
 # Phase 7 — reversible patch strategies
 
-Status: launcher and shortcut argument strategies are implemented and tested. Local UI overlay assets are **not** implemented.
+Status: launcher and shortcut argument strategies are implemented and tested. The local UI they point at is implemented in `docs/PHASE8_LOCAL_UI_OVERLAY.md`.
 
 ## 1. Implemented strategies
 
@@ -58,19 +58,15 @@ All apply/remove commands support `--json`.
 
 ## 3. Explicit limitation
 
-These strategies change **launch arguments only**. They do not provide a UI at the supplied URL. A real UI server/overlay is still required.
+These strategies change **launch arguments only**. They do not serve a UI themselves: the supplied URL must be served by the Phase 8 overlay (or another local server).
 
-The runtime validation in `docs/PHASE6_RUNTIME_VALIDATION.md` proved that the shell can load a local page, but a full local mirror of `shell-v4.4` must still solve:
+The runtime validation in `docs/PHASE6_RUNTIME_VALIDATION.md` proved that the shell can load a local page. Phase 8 solved the remaining constraints: it proxies the pinned `blob.js`, `blob.css`, and `images/` assets from the official UI, keeps the official `window.initShellComm`, and uses `http://127.0.0.1:11470` so the Stremio server's CORS allowlist accepts the origin. `apply` is therefore a safe launch-configuration mechanism that can point at a complete customization layer.
 
-- mirroring/proxying `blob.js`, `blob.css`, and `images/`;
-- defining `window.initShellComm`;
-- Stremio server CORS restrictions for the chosen origin.
-
-Until that work is done, `apply` is a safe launch-configuration mechanism, not a complete customization layer.
+Patching is fail-closed: a missing or unsupported Stremio version (outside `>=4.4.0 <=4.4.181`) is rejected before any write, removal takes a pre-remove safety backup and verifies `previousHash`, and restore/patch refuse to run on non-Windows hosts or while Stremio is running.
 
 ## 4. Verified results
 
-- `pnpm test`: 20/20 tests pass.
+- `pnpm test` at this phase: 20/20 tests passed. The final suite is 85 tests (82 passed, 3 Windows symlink skips), including the added patcher/detector/backup safety cases.
 - Isolated CLI smoke test for `managed-launcher`:
   - apply: `ok`
   - status strategy: `managed-launcher`

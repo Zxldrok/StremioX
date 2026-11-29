@@ -1,6 +1,6 @@
 # Phase 6 — `--webui-url` runtime validation
 
-Status: validation passed for the shell argument itself. Full local UI functionality remains unverified.
+Status: validation passed for the shell argument itself. Full local UI functionality is now verified separately in `docs/PHASE8_LOCAL_UI_OVERLAY.md`.
 
 ## 1. What was tested
 
@@ -91,7 +91,7 @@ Consequences:
   2. use a local same-origin proxy in front of the Stremio server, or
   3. keep the official remote UI origin and inject only CSS/JS through a verified entrypoint.
 
-This constraint is not yet solved; no patch strategy has been implemented.
+This constraint was solved in Phase 8: the overlay serves from `http://127.0.0.1:11470` (an allowed origin) and proxies non-UI requests to the Stremio server through `127.0.0.2:11470`. The reversible launch-argument patch strategies are documented in `docs/PHASE7_PATCH_STRATEGIES.md`.
 
 ## 6. Safety record
 
@@ -100,6 +100,7 @@ This constraint is not yet solved; no patch strategy has been implemented.
 - No account, credential, library, or media-cache content was accessed.
 - The validation process was isolated and terminated by its own PID tree.
 - `tasklist` confirmed no `stremio.exe` remained afterward.
+- Re-verified on 2026-11-29 with the same real `stremio.exe` `4.4.181`; `pnpm validate:webui` reported `status: passed`, `windowTitle: "Stremio - Freedom to Stream"`, and no residual process. `STREMIO_EXE` is honored by the validation tool.
 
 ## 7. Files created
 

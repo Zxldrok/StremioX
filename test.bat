@@ -26,7 +26,7 @@ echo ==========================================
 echo.
 echo  1. Tests rapides (build, typecheck, test)
 echo  2. Validation runtime (webui + overlay, lance Stremio)
-echo  3. Smoke CLI isole (themes + extensions)
+echo  3. Smoke CLI isole (themes + extensions + marketplace)
 echo  4. Tout faire
 echo  0. Quitter
 echo.
@@ -137,6 +137,28 @@ if errorlevel 1 goto :smoke_fail
 node --import tsx packages\cli\src\index.ts extensions uninstall badge-note --confirm --json
 if errorlevel 1 goto :smoke_fail
 
+echo === Smoke CLI marketplace isole ===
+set "STREMIOX_SMOKE=1"
+node tools\smoke-marketplace.mjs
+if errorlevel 1 goto :smoke_fail
+node --import tsx packages\cli\src\index.ts marketplace browse --json
+if errorlevel 1 goto :smoke_fail
+node --import tsx packages\cli\src\index.ts marketplace show violet-accent --json
+if errorlevel 1 goto :smoke_fail
+node --import tsx packages\cli\src\index.ts marketplace sources list --json
+if errorlevel 1 goto :smoke_fail
+node --import tsx packages\cli\src\index.ts marketplace sources refresh --json
+if errorlevel 1 goto :smoke_fail
+node --import tsx packages\cli\src\index.ts marketplace install violet-accent --version 1.0.0 --confirm --shell-version 4.4.181 --ui-build d81e11 --json
+if errorlevel 1 goto :smoke_fail
+node --import tsx packages\cli\src\index.ts marketplace update violet-accent --check --json
+if errorlevel 1 goto :smoke_fail
+node --import tsx packages\cli\src\index.ts marketplace update violet-accent --confirm --json
+if errorlevel 1 goto :smoke_fail
+node --import tsx packages\cli\src\index.ts marketplace remove violet-accent --confirm --json
+if errorlevel 1 goto :smoke_fail
+set "STREMIOX_SMOKE="
+
 set "RC=0"
 goto :smoke_end
 
@@ -151,6 +173,7 @@ set "USERPROFILE=%ORIG_USERPROFILE%"
 set "TEMP=%ORIG_TEMP%"
 set "TMP=%ORIG_TMP%"
 set "APP_PATH=%ORIG_APP_PATH%"
+set "STREMIOX_SMOKE="
 if exist "%TESTROOT%" rmdir /s /q "%TESTROOT%"
 exit /b %RC%
 

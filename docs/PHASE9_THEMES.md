@@ -4,7 +4,7 @@ Status: implemented and verified on 2026-11-29.
 
 ## Scope
 
-This phase adds a CSS-only theme system on top of the Phase 8 overlay. It does not add JavaScript extensions, remote theme sources, or a marketplace. Themes change presentation only; they never alter Stremio installation files, account data, library data, or credentials.
+This phase adds a CSS-only theme system on top of the Phase 8 overlay. It does not add JavaScript themes or remote theme sources; the local/offline marketplace is added in `docs/PHASE11_MARKETPLACE.md`. Themes change presentation only; they never alter Stremio installation files, account data, library data, or credentials.
 
 ## Implemented package
 
@@ -59,8 +59,8 @@ Rules:
 - `files.css` must contain at least one `.css` file. Only CSS and safe static asset extensions are allowed; JavaScript and HTML are rejected.
 - Paths must be relative, forward-slash separated, and cannot contain traversal segments or reserved Windows names.
 - `requires` may name other theme ids. Dependency cycles are rejected, and dependencies are composed before dependents.
-- `integrity` optionally maps declared relative paths to SHA-256 hex hashes. Installed copies are re-hashed before the theme becomes visible.
-- Total enabled CSS is capped at 1 MiB.
+- `integrity` is optional for legacy `themes install` (bare SHA-256 hex or `sha256:<hex>`). Installed copies are re-hashed when declared, and `list` marks a theme invalid if a declared hash no longer matches or no hashes exist. The Marketplace requires full integrity.
+- Total enabled CSS is capped at 1 MiB. Network `@import` and `url()` values are neutralized during composition; relative and `data:` URLs still work.
 
 ## CLI commands
 
@@ -93,7 +93,7 @@ pnpm cli -- themes uninstall violet-accent --confirm --json
 - Enable checks every dependency and rejects missing, invalid, cyclic, or incompatible themes.
 - Disabling a theme also disables enabled themes that depend on it; enabling a theme activates missing dependencies in dependency-first order.
 - State is written atomically through `@stremiox/core`. Uninstall rolls the state back if the managed package cannot be moved to recovery storage.
-- Theme composition never mutates package files. If any enabled theme is invalid, no theme CSS is emitted and the issue is reported in the generated CSS comment and CLI list output.
+- Theme composition never mutates package files. If one enabled theme is invalid (or depends on an invalid theme), only that theme is skipped; the other enabled themes still compose in dependency order. The issue is reported in the generated CSS comment and CLI list output.
 - No Stremio installation file, real shortcut, account, library, setting, or credential was read or written in this phase.
 
 ## Verification
@@ -102,7 +102,7 @@ Repository checks:
 
 - `pnpm build` — passed for all 7 buildable workspace packages.
 - `pnpm typecheck` — passed.
-- `pnpm test` — 27/27 tests passed. New theme tests cover parsing, path safety, dependency ordering/cycles, install/list/enable/compose/disable/uninstall/recovery, compatibility rejection, hash tampering, and duplicate installs.
+- `pnpm test` — 27/27 at this phase; final suite 85 tests (82 passed, 3 Windows symlink skips). Theme tests (9/9) cover parsing, path safety, dependency ordering/cycles, install/list/enable/compose/disable/uninstall/recovery, compatibility rejection, hash tampering, duplicate installs, id/path validation, CSS sanitization, symlink/hardlink refusal, integrity helpers, and degraded composition.
 - `pnpm validate:overlay` — passed with real `stremio.exe` `4.4.181`; patched HTML, official `blob.css`/`blob.js`, both injection assets, loopback proxy, `/settings` 200 response, and window title were verified.
 - Overlay integration test confirms enabled theme CSS appears before `custom.css` in `/stremiox/inject.css`.
 
@@ -120,9 +120,10 @@ The temporary `APPDATA` was deleted afterward. No real Stremio state was modifie
 
 - JavaScript themes/extensions are intentionally unsupported here.
 - Selector validation against the known UI build is not automated; compatibility is expressed by the manifest declaration.
-- Local catalog and remote signed sources are not implemented.
-- There is no `themes update` command; reinstalling requires uninstall first.
+- The local catalog is implemented in `docs/PHASE11_MARKETPLACE.md`; remote signed sources are still not implemented.
+- There is no legacy `themes update` command; `marketplace update <id>` handles catalog packages, otherwise reinstalling requires uninstall first.
+- CSS sanitization is a targeted filter, not a full CSS parser; unusual obfuscated forms may need additional hardening.
 
 ## Next step
 
-Sandboxed local extensions are implemented in `docs/PHASE10_EXTENSIONS.md`. The next step is a local marketplace catalog that verifies manifests and hashes before installation.
+Sandboxed local extensions are implemented in `docs/PHASE10_EXTENSIONS.md`, and the local marketplace catalog in `docs/PHASE11_MARKETPLACE.md`. The next step is `doctor` and global update checks.
