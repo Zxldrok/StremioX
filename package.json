@@ -1,6 +1,6 @@
 {
   "name": "stremiox",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
   "description": "Reversible customization layer for official Stremio Desktop on Windows: themes, sandboxed extensions, signed marketplace and an integrated control panel",
   "license": "MIT",

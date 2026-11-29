@@ -35,7 +35,7 @@ async function runCli(args: readonly string[], env: NodeJS.ProcessEnv = {}): Pro
 test("exposes a stable CLI version", async () => {
   const result = await runCli(["--version"]);
   assert.equal(result.code, 0, result.stderr);
-  assert.equal(result.stdout.trim(), "0.3.0");
+  assert.equal(result.stdout.trim(), "0.4.0");
 });
 
 test("checks for releases through an injectable version endpoint", async () => {
@@ -56,7 +56,7 @@ test("checks for releases through an injectable version endpoint", async () => {
     };
   };
   assert.equal(payload.status, "ok");
-  assert.equal(payload.data.currentVersion, "0.3.0");
+  assert.equal(payload.data.currentVersion, "0.4.0");
   assert.equal(payload.data.latestVersion, "9.9.9");
   assert.equal(payload.data.updateAvailable, true);
   assert.equal(payload.data.checkOnly, true);
@@ -83,7 +83,7 @@ test("doctor runs offline in an isolated environment without exposing secrets", 
     };
     assert.equal(payload.status, "ok");
     assert.equal(payload.data.mode, "offline");
-    assert.equal(payload.data.version, "0.3.0");
+    assert.equal(payload.data.version, "0.4.0");
     const ids = payload.data.checks.map((check) => check.id);
     for (const required of ["version", "stremio", "patch", "backups", "overlay", "marketplace", "sources", "install", "update"]) {
       assert.ok(ids.includes(required), `missing doctor check: ${required}`);
@@ -107,7 +107,7 @@ test("doctor text output is readable", async () => {
       LOCALAPPDATA: path.join(root, "localappdata"),
     });
     assert.equal(result.code, 0, result.stderr);
-    assert.match(result.stdout, /StremioX doctor 0\.3\.0 \(offline\)/);
+    assert.match(result.stdout, /StremioX doctor 0\.4\.0 \(offline\)/);
     assert.match(result.stdout, /Summary: \d+ pass/);
   } finally {
     await rm(root, { recursive: true, force: true, maxRetries: 8, retryDelay: 50 }).catch(
