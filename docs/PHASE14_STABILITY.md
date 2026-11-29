@@ -13,7 +13,7 @@ Phase 14 completes the distribution and in-app management story without replacin
 - `tools/validate-release.mjs` validates the tag/version match, the exact archive name, the SHA-256 sidecar name and digest, required ZIP entries and the versions of packaged packages.
 - `.github/workflows/ci.yml` runs `pnpm validate:release` after `pnpm release:pack`.
 - `.github/workflows/release.yml` triggers on `v*` tags with `contents: write`, re-runs `pnpm validate:release -- --tag ${{ github.ref_name }}`, and publishes exactly the archive and its `.sha256` with `gh release create ... --verify-tag`.
-- Validation result for this phase: `stremiox-0.2.0-windows-x64.zip`, SHA-256 `a57fcf8e93f94d4fbb327acd88b2716f3bd25845400a3417b968530005e0d8b9` for the published `v0.2.0` asset, 350 entries. The local `pnpm release:pack` archive is self-consistent with its own sidecar; the CI-built published bytes are authoritative.
+- Validation result for this phase: `stremiox-0.2.0-windows-x64.zip`, SHA-256 `24b7afc1f0dede93eb17884a590fa0c48deb01299dab340679439f7864994fc2` for the published `v0.2.0` asset, 350 entries. The local `pnpm release:pack` archive is self-consistent with its own sidecar; the CI-built published bytes are authoritative and contain the hardened installer.
 
 ## Installer and uninstaller hardening
 
