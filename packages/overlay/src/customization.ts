@@ -3,6 +3,7 @@ import { isFile, readTextFile } from "@stremiox/core";
 import { composeEnabledExtensions } from "@stremiox/extensions";
 import { composeEnabledThemeCss } from "@stremiox/themes";
 import { getCustomCssPath, getCustomJsPath } from "./paths.js";
+import { PANEL_CSS, panelJs } from "./panel.js";
 
 const MAX_CUSTOMIZATION_BYTES = 1024 * 1024;
 
@@ -94,7 +95,7 @@ export async function loadCustomization(
   const issueComment = issues.length > 0 ? cssComment(issues.join("; ")) : "";
   const jsIssueComment = issues.length > 0 ? jsComment(issues.join("; ")) : "";
   return {
-    css: `/* StremioX generated overlay CSS */\n${showBadge ? BADGE_CSS : ""}${issueComment}${themes.css}${extensions.css}${customCss}`,
-    js: `/* StremioX generated overlay JS */\n${showBadge ? badgeJs(token) : ""}${jsIssueComment}${extensions.js}${customJs}`,
+    css: `/* StremioX generated overlay CSS */\n${showBadge ? BADGE_CSS : ""}${PANEL_CSS}${issueComment}${themes.css}${extensions.css}${customCss}`,
+    js: `/* StremioX generated overlay JS */\n${showBadge ? badgeJs(token) : ""}${panelJs(token)}${jsIssueComment}${extensions.js}${customJs}`,
   };
 }

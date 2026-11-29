@@ -43,3 +43,6 @@ jobs:
 
       - name: Verify release archive
         run: pnpm release:pack
+
+      - name: Validate release archive
+        run: pnpm validate:release

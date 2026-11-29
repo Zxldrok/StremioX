@@ -1,4 +1,12 @@
-import { compareVersions, fail, ok, parseVersion, type OperationResult } from "@stremiox/core";
+import {
+  compareVersions,
+  fail,
+  ok,
+  parseVersion,
+  parseVersionRange,
+  satisfiesRange,
+  type OperationResult,
+} from "@stremiox/core";
 import { MarketplaceValidationError } from "./errors.js";
 import { loadSnapshots } from "./remote.js";
 import {
@@ -6,6 +14,7 @@ import {
   type CatalogScope,
   type LocalCatalog,
   type MarketplaceEntry,
+  type MarketplaceEntryDetails,
   type MarketplaceOverview,
   type MarketplaceShowResult,
   type MarketplaceCommonOptions,
@@ -184,6 +193,75 @@ export async function showPackage(
       dependencies,
       compatibilityIssues: resolved.compatibilityIssues,
       digest: resolved.digest,
+    }, `${target.kind}/${id}@${target.version}`);
+  } catch (error) {
+    return fail(
+      error instanceof MarketplaceValidationError ? "incompatible" : "error",
+      error instanceof Error ? error.message : String(error),
+    );
+  }
+}
+
+/**
+ * Metadata-only details for the integrated GUI. Unlike showPackage(), this
+ * never downloads or materializes package files: browsing stays read-only.
+ */
+export async function describeCatalogEntry(
+  id: string,
+  options: MarketplaceCommonOptions & EffectiveCatalogOptions = {},
+): Promise<OperationResult<MarketplaceEntryDetails>> {
+  const env = options.env ?? process.env;
+  try {
+    const [catalog, installed] = await Promise.all([
+      loadEffectiveCatalog({
+        env,
+        ...(options.scope === undefined ? {} : { scope: options.scope }),
+        ...(options.source === undefined ? {} : { source: options.source }),
+      }),
+      loadInstalled(env),
+    ]);
+    const candidates = catalog.entries.filter((entry) => entry.id === id);
+    if (candidates.length === 0) return fail("cancelled", `No catalog entry found for id '${id}'`);
+    const target = newest(candidates);
+
+    const shellVersion = options.compatibility?.shellVersion !== undefined
+      ? options.compatibility.shellVersion
+      : installed.context.shellVersion;
+    const uiBuild = options.compatibility?.uiBuild !== undefined
+      ? options.compatibility.uiBuild
+      : installed.context.uiBuild;
+    const compatibilityIssues: string[] = [];
+    const range = parseVersionRange(target.compatibility.stremioShellRange);
+    const current = shellVersion === null ? undefined : parseVersion(shellVersion);
+    if (range === undefined) {
+      compatibilityIssues.push(`unsupported compatibility range: ${target.compatibility.stremioShellRange}`);
+    } else if (current === undefined) {
+      compatibilityIssues.push("Stremio shell version is unknown");
+    } else if (!satisfiesRange(current, range)) {
+      compatibilityIssues.push(`requires Stremio ${target.compatibility.stremioShellRange}`);
+    }
+    if (target.compatibility.stremioUiBuild !== null &&
+        target.compatibility.stremioUiBuild !== uiBuild) {
+      compatibilityIssues.push(`requires UI build ${target.compatibility.stremioUiBuild}`);
+    }
+
+    const dependencies = target.dependencies.map((dependency) => {
+      const match = catalog.entries.find(
+        (entry) => entry.id === dependency.id && entry.kind === dependency.kind,
+      );
+      return {
+        id: dependency.id,
+        kind: dependency.kind,
+        version: dependency.version ?? match?.version ?? "unknown",
+        available: match !== undefined,
+      };
+    });
+    const record = installed.packages.find((item) => item.id === id);
+    return ok({
+      entry: target,
+      installedVersion: record?.version ?? null,
+      dependencies,
+      compatibilityIssues,
     }, `${target.kind}/${id}@${target.version}`);
   } catch (error) {
     return fail(

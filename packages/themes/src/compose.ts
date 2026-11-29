@@ -1,5 +1,12 @@
-import { readState, writeState } from "@stremiox/core";
+import {
+  fail,
+  ok,
+  readState,
+  writeState,
+  type OperationResult,
+} from "@stremiox/core";
 import { checkThemeCompatibility } from "./compatibility.js";
+import { isSafeThemeId } from "./manifest.js";
 import {
   assertSafePackageFile,
   getThemeDirectory,
@@ -7,7 +14,7 @@ import {
   readSafeTextFile,
   readThemeContext,
 } from "./paths.js";
-import { installedThemeMap, loadInstalledThemes } from "./registry.js";
+import { installedThemeMap, loadInstalledTheme, loadInstalledThemes } from "./registry.js";
 import { resolveThemeOrder } from "./manage.js";
 import {
   MAX_THEME_CSS_BYTES,
@@ -152,6 +159,30 @@ async function validateThemeCss(
     }
   }
   return { contents, bytes, issues };
+}
+
+/** Read-only, integrity-checked CSS preview for one installed theme. */
+export async function getThemePreview(
+  id: string,
+  env: NodeJS.ProcessEnv = process.env,
+): Promise<OperationResult<{ id: string; css: string; files: string[] }>> {
+  if (!isSafeThemeId(id)) return fail("cancelled", `Invalid theme id: ${id}`);
+  const entry = await loadInstalledTheme(id, env);
+  if (!entry.manifest) {
+    return fail("cancelled", entry.issues.join("; ") || `Theme '${id}' is not installed`);
+  }
+  const validated = await validateThemeCss(id, entry.manifest, env);
+  if (validated.issues.length > 0) {
+    return fail("incompatible", validated.issues.join("; "));
+  }
+  if (validated.bytes > MAX_THEME_CSS_BYTES) {
+    return fail("incompatible", `Theme CSS exceeds ${MAX_THEME_CSS_BYTES} bytes`);
+  }
+  return ok({
+    id,
+    css: validated.contents.join("\n"),
+    files: [...entry.manifest.files.css],
+  }, `Preview ready for theme '${id}'`);
 }
 
 function addDependents(

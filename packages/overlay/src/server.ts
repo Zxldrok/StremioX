@@ -9,6 +9,7 @@ import {
 } from "./assets.js";
 import { createBackendResolver, type BackendTarget } from "./backend.js";
 import { loadCustomization } from "./customization.js";
+import { createPanelApi } from "./panel-api.js";
 import { patchShellHtml } from "./patch.js";
 import { proxyToBackend } from "./proxy.js";
 import {
@@ -21,6 +22,24 @@ import {
 
 const INJECTION_CSP =
   "default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; img-src 'self' data:";
+const MAX_API_BODY_BYTES = 64 * 1024;
+
+async function readJsonBody(req: IncomingMessage): Promise<Record<string, unknown>> {
+  const chunks: Buffer[] = [];
+  let total = 0;
+  for await (const chunk of req) {
+    const bytes = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk as Uint8Array);
+    total += bytes.length;
+    if (total > MAX_API_BODY_BYTES) throw new Error("API request body is too large");
+    chunks.push(bytes);
+  }
+  if (total === 0) return {};
+  const parsed: unknown = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+  if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
+    throw new Error("API request body must be a JSON object");
+  }
+  return parsed as Record<string, unknown>;
+}
 
 function securityHeaders(): Record<string, string> {
   return {
@@ -192,6 +211,56 @@ export function createOverlayServer(config: OverlayConfig): OverlayHandle {
         }
         res.writeHead(204);
         res.end();
+        return;
+      }
+
+      if (pathname.startsWith("/stremiox/api/")) {
+        const method = req.method ?? "";
+        if (method !== "GET" && method !== "POST") {
+          sendJson(res, 405, { error: "method-not-allowed" });
+          return;
+        }
+        let body: Record<string, unknown> = {};
+        if (method === "POST") {
+          const contentType = req.headers["content-type"] ?? "";
+          if (!contentType.toLowerCase().includes("application/json")) {
+            sendJson(res, 415, { error: "json-required" });
+            return;
+          }
+          try {
+            body = await readJsonBody(req);
+          } catch (error) {
+            sendJson(res, 400, {
+              error: "invalid-body",
+              message: error instanceof Error ? error.message : String(error),
+            });
+            return;
+          }
+        }
+        const panel = createPanelApi({
+          env: config.env,
+          sourceUrl,
+          uiBuild: config.uiBuild,
+          showBadge: config.showBadge,
+          getState,
+        });
+        const response = await panel.handle({
+          method,
+          pathname,
+          query: parsed.searchParams,
+          body,
+        });
+        if (response.contentType !== undefined) {
+          sendText(
+            res,
+            response.status,
+            response.contentType,
+            response.body as Buffer,
+            response.cacheControl ?? "no-store",
+          );
+        } else {
+          sendJson(res, response.status, response.body);
+        }
         return;
       }
 

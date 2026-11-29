@@ -13,6 +13,7 @@ import {
   isFile,
   isWindowsProcessRunning,
   ok,
+  STREMIOX_VERSION,
   type OperationResult,
   type OperationStatus,
 } from "@stremiox/core";
@@ -78,7 +79,11 @@ import {
   type ThemeSummary,
   type ThemeUninstallResult,
 } from "@stremiox/themes";
-import { readFile } from "node:fs/promises";
+import { spawn } from "node:child_process";
+import { createHash } from "node:crypto";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   applyPatch,
@@ -90,7 +95,7 @@ import {
   type StrategyId,
 } from "@stremiox/patcher";
 
-const CLI_VERSION = "0.1.0";
+const CLI_VERSION = STREMIOX_VERSION;
 
 const HELP = `StremioX ${CLI_VERSION}
 
@@ -106,7 +111,7 @@ Usage:
   stremiox remove --confirm [--json]
   stremiox install [--confirm] [--strategy <managed-launcher|shortcut-arguments>] [--shortcut <path>] [--port <11470>] [--no-overlay] [--json]
   stremiox uninstall [--confirm] [--json]
-  stremiox update [--check] [--json]
+  stremiox update [--check] [--confirm] [--json]
   stremiox status [--json]
   stremiox overlay start [--port <11470>] [--backend-port <11471>] [--source <url>] [--ui-build <id>] [--json]
   stremiox overlay status [--json]
@@ -148,7 +153,7 @@ Implemented commands:
   remove                    Remove the active patch and restore its original state
   install                   One-step customization: detect, patch and start the overlay
   uninstall                 Remove the active customization and stop the overlay
-  update --check            Check GitHub for a newer StremioX release
+  update [--check] [--confirm] Check for a newer release and optionally apply it
   status                    Show the active patch
   overlay start             Start the local UI overlay server
   overlay status            Show local overlay runtime state
@@ -172,7 +177,7 @@ Implemented commands:
   marketplace sources       Manage signed sources and explicitly refresh verified snapshots
 
 Planned commands (not implemented):
-  doctor, applied self-update (re-run install.ps1 to update)
+  doctor
 `;
 
 interface CreateBackupArgs {
@@ -205,6 +210,7 @@ interface InstallArgs {
 
 interface UpdateArgs {
   check: boolean;
+  confirm: boolean;
   json: boolean;
 }
 
@@ -226,6 +232,9 @@ interface UpdateCheckResult {
   latestVersion: string;
   updateAvailable: boolean;
   checkOnly: boolean;
+  applied: boolean;
+  appliedVersion: string | null;
+  installer: string | null;
 }
 
 interface OverlayStartArgs {
@@ -412,8 +421,10 @@ function printUpdateResult(result: UpdateCheckResult): void {
   process.stdout.write(`Current: ${result.currentVersion}\n`);
   process.stdout.write(`Latest: ${result.latestVersion}\n`);
   process.stdout.write(`Update available: ${result.updateAvailable ? "yes" : "no"}\n`);
-  if (result.updateAvailable) {
-    process.stdout.write("Apply it by re-running the one-command installer.\n");
+  if (result.applied) {
+    process.stdout.write(`Applied: ${result.appliedVersion ?? result.latestVersion}\n`);
+  } else if (result.updateAvailable && !result.checkOnly) {
+    process.stdout.write("Apply it with: stremiox update --confirm\n");
   }
 }
 
@@ -728,11 +739,15 @@ function parseInstallArgs(args: readonly string[]): InstallArgs {
 }
 
 function parseUpdateArgs(args: readonly string[]): UpdateArgs {
-  const result: UpdateArgs = { check: false, json: false };
+  const result: UpdateArgs = { check: false, confirm: false, json: false };
   for (const arg of args) {
     if (arg === "--check") result.check = true;
+    else if (arg === "--confirm") result.confirm = true;
     else if (arg === "--json") result.json = true;
     else throw new Error(`Unknown update option: ${arg}`);
+  }
+  if (result.check && result.confirm) {
+    throw new Error("Use either --check or --confirm, not both");
   }
   return result;
 }
@@ -1128,17 +1143,133 @@ function compareVersions(left: string, right: string): number {
   return 0;
 }
 
+async function fetchBytes(url: string): Promise<Buffer> {
+  if (url.startsWith("file://")) return readFile(fileURLToPath(url));
+  if (!url.startsWith("data:") && !/^[a-z][a-z0-9+.-]*:\/\//i.test(url)) {
+    try {
+      return await readFile(path.resolve(url));
+    } catch {
+      // Not a local path; fall through to fetch.
+    }
+  }
+  const response = await fetch(url, {
+    headers: { "User-Agent": "stremiox-cli" },
+  });
+  if (!response.ok) throw new Error(`HTTP ${response.status} for ${url}`);
+  return Buffer.from(await response.arrayBuffer());
+}
+
+function parseSha256Sidecar(text: string, expectedName: string): string {
+  const line = text.trim().split(/\r?\n/)[0] ?? "";
+  const parts = line.split(/\s+/);
+  if (parts.length < 2 || !/^[a-f0-9]{64}$/i.test(parts[0] ?? "")) {
+    throw new Error("Release checksum sidecar is malformed");
+  }
+  const name = path.basename(parts.slice(1).join(" "));
+  if (name !== expectedName) {
+    throw new Error(`Release checksum names '${name}' but expected '${expectedName}'`);
+  }
+  return (parts[0] ?? "").toLowerCase();
+}
+
+async function findInstallDirectory(): Promise<string | undefined> {
+  const explicit = process.env.STREMIOX_INSTALL_DIR;
+  if (explicit) return path.resolve(explicit);
+  let current = path.dirname(fileURLToPath(import.meta.url));
+  for (let depth = 0; depth < 8; depth += 1) {
+    if (
+      (await isFile(path.join(current, "stremiox.mjs"))) &&
+      (await isFile(path.join(current, "install.ps1")))
+    ) {
+      return current;
+    }
+    const parent = path.dirname(current);
+    if (parent === current) break;
+    current = parent;
+  }
+  return undefined;
+}
+
+async function readInstallMetadata(installDir: string): Promise<Record<string, unknown>> {
+  try {
+    const raw = await readFile(path.join(installDir, "install.json"), "utf8");
+    const parsed = JSON.parse(raw) as Record<string, unknown>;
+    return parsed;
+  } catch {
+    return {};
+  }
+}
+
+interface InstallerResult {
+  code: number;
+  stdout: string;
+  stderr: string;
+}
+
+function runInstaller(
+  command: string,
+  args: readonly string[],
+  env: NodeJS.ProcessEnv,
+): Promise<InstallerResult> {
+  return new Promise((resolve, reject) => {
+    const child = spawn(command, [...args], { env, windowsHide: true });
+    let stdout = "";
+    let stderr = "";
+    const append = (current: string, chunk: Buffer): string =>
+      `${current}${chunk.toString("utf8")}`.slice(-32768);
+    child.stdout?.on("data", (chunk: Buffer) => {
+      stdout = append(stdout, chunk);
+    });
+    child.stderr?.on("data", (chunk: Buffer) => {
+      stderr = append(stderr, chunk);
+    });
+    child.once("error", reject);
+    child.once("close", (code) => resolve({ code: code ?? 1, stdout, stderr }));
+  });
+}
+
+function resolveUpdateAssets(
+  payload: { assets?: unknown },
+  latestVersion: string,
+): { archiveUrl: string; checksumUrl: string } {
+  const archiveOverride = process.env.STREMIOX_UPDATE_ASSET_URL;
+  const checksumOverride = process.env.STREMIOX_UPDATE_CHECKSUM_URL;
+  if (archiveOverride || checksumOverride) {
+    if (!archiveOverride || !checksumOverride) {
+      throw new Error("Both STREMIOX_UPDATE_ASSET_URL and STREMIOX_UPDATE_CHECKSUM_URL are required");
+    }
+    return { archiveUrl: archiveOverride, checksumUrl: checksumOverride };
+  }
+  const expectedName = `stremiox-${latestVersion}-windows-x64.zip`;
+  const assets = Array.isArray(payload.assets) ? payload.assets : [];
+  const asset = assets.find((item) =>
+    typeof item === "object" && item !== null &&
+    (item as { name?: unknown }).name === expectedName,
+  ) as { browser_download_url?: unknown } | undefined;
+  const checksum = assets.find((item) =>
+    typeof item === "object" && item !== null &&
+    (item as { name?: unknown }).name === `${expectedName}.sha256`,
+  ) as { browser_download_url?: unknown } | undefined;
+  if (!asset || typeof asset.browser_download_url !== "string") {
+    throw new Error(`Release does not contain ${expectedName}`);
+  }
+  if (!checksum || typeof checksum.browser_download_url !== "string") {
+    throw new Error(`Release does not contain ${expectedName}.sha256`);
+  }
+  return { archiveUrl: asset.browser_download_url, checksumUrl: checksum.browser_download_url };
+}
+
 async function handleUpdate(rest: readonly string[]): Promise<number> {
   const parsed = parseUpdateArgs(rest);
   const url =
     process.env.STREMIOX_VERSION_URL ??
     "https://api.github.com/repos/Zxldrok/StremioX/releases/latest";
   try {
-    const response = await fetch(url, {
-      headers: { "User-Agent": "stremiox-cli" },
-    });
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    const payload = (await response.json()) as { tag_name?: unknown; name?: unknown };
+    const payload = JSON.parse((await fetchBytes(url)).toString("utf8")) as {
+      tag_name?: unknown;
+      name?: unknown;
+      assets?: unknown;
+    };
     const raw =
       typeof payload.tag_name === "string"
         ? payload.tag_name
@@ -1146,22 +1277,111 @@ async function handleUpdate(rest: readonly string[]): Promise<number> {
           ? payload.name
           : "";
     const latestVersion = raw.replace(/^v/, "").trim();
-    if (!latestVersion) throw new Error("Release response did not contain a version");
+    if (!/^\d+\.\d+\.\d+$/.test(latestVersion)) {
+      throw new Error("Release response did not contain a stable semantic version");
+    }
 
     const result: UpdateCheckResult = {
       currentVersion: CLI_VERSION,
       latestVersion,
       updateAvailable: compareVersions(latestVersion, CLI_VERSION) > 0,
       checkOnly: parsed.check,
+      applied: false,
+      appliedVersion: null,
+      installer: null,
     };
-    return emitOperation(
-      ok(result, "Update check complete"),
-      parsed.json,
-      printUpdateResult,
-    );
+    if (parsed.check || !result.updateAvailable) {
+      return emitOperation(
+        ok(result, result.updateAvailable ? "Update available" : "StremioX is up to date"),
+        parsed.json,
+        printUpdateResult,
+      );
+    }
+    if (!parsed.confirm) {
+      return emitOperation(
+        ok(result, "Use 'stremiox update --confirm' to download and apply this update"),
+        parsed.json,
+        printUpdateResult,
+      );
+    }
+
+    const installDir = await findInstallDirectory();
+    if (!installDir) {
+      throw new Error("Could not locate the StremioX installation directory");
+    }
+    const installer = process.env.STREMIOX_UPDATE_INSTALLER ?? path.join(installDir, "install.ps1");
+    if (!(await isFile(installer))) {
+      throw new Error(`Installer is missing: ${installer}`);
+    }
+    const { archiveUrl, checksumUrl } = resolveUpdateAssets(payload, latestVersion);
+    const archiveName = `stremiox-${latestVersion}-windows-x64.zip`;
+    const tempDir = await mkdtemp(path.join(os.tmpdir(), "stremiox-update-"));
+    try {
+      const [archiveBytes, checksumBytes] = await Promise.all([
+        fetchBytes(archiveUrl),
+        fetchBytes(checksumUrl),
+      ]);
+      const expected = parseSha256Sidecar(checksumBytes.toString("utf8"), archiveName);
+      const actual = createHash("sha256").update(archiveBytes).digest("hex");
+      if (actual !== expected) throw new Error("Downloaded update failed SHA-256 verification");
+
+      const archivePath = path.join(tempDir, archiveName);
+      await writeFile(archivePath, archiveBytes);
+      await writeFile(`${archivePath}.sha256`, `${expected}  ${archiveName}\n`);
+
+      const metadata = await readInstallMetadata(installDir);
+      const binDir = typeof metadata.binDir === "string" && metadata.binDir
+        ? metadata.binDir
+        : path.join(installDir, "bin");
+      const powershell = process.env.STREMIOX_UPDATE_POWERSHELL ?? "powershell.exe";
+      const installerArgs = [
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        installer,
+        "-Version",
+        latestVersion,
+        "-InstallDir",
+        installDir,
+        "-BinDir",
+        binDir,
+        "-ReleaseZip",
+        archivePath,
+        "-Force",
+        "-SkipPath",
+        "-SkipStremioDetection",
+        "-SkipApply",
+      ];
+      const installed = await runInstaller(powershell, installerArgs, {
+        ...process.env,
+        STREMIOX_RELEASE_ZIP: archivePath,
+        STREMIOX_RELEASE_ZIP_URL: "",
+        STREMIOX_SKIP_PATH: "1",
+        STREMIOX_SKIP_STREMIO_DETECTION: "1",
+        STREMIOX_SKIP_APPLY: "1",
+        STREMIOX_FORCE_NODE_BOOTSTRAP: "",
+      });
+      if (installed.code !== 0) {
+        const detail = installed.stderr.trim() || installed.stdout.trim() || `exit ${installed.code}`;
+        throw new Error(`Installer failed: ${detail}`);
+      }
+      return emitOperation(
+        ok(
+          { ...result, applied: true, appliedVersion: latestVersion, installer },
+          `StremioX updated to ${latestVersion}`,
+        ),
+        parsed.json,
+        printUpdateResult,
+      );
+    } finally {
+      await rm(tempDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }).catch(
+        () => undefined,
+      );
+    }
   } catch (error) {
     return emitOperation(
-      fail("error", `Update check failed: ${error instanceof Error ? error.message : String(error)}`),
+      fail("error", `Update failed: ${error instanceof Error ? error.message : String(error)}`),
       parsed.json,
     );
   }

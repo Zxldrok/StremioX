@@ -2,7 +2,7 @@
 
 Customization toolkit for the **official Stremio Desktop application on Windows**.
 
-> Phases 3–13 are complete: foundations, detection, backup/restore, `--webui-url` runtime validation, reversible launcher/shortcut patch strategies, a local UI overlay with asset cache and loopback proxy, version-aware CSS themes, sandboxed local extensions, a signed multi-source marketplace, and a one-command installer with a global `stremiox` command. `doctor`, applied self-update, and the in-overlay management panel are **not implemented**. Only commands explicitly marked implemented below are safe to use.
+> Phases 3–14 are complete: foundations, detection, backup/restore, `--webui-url` runtime validation, reversible launcher/shortcut patch strategies, a local UI overlay with asset cache and loopback proxy, version-aware CSS themes, sandboxed local extensions, a signed multi-source marketplace, a one-command installer with a global `stremiox` command, applied self-update, an integrated in-overlay control panel, and a verified Windows x64 GitHub release. `doctor` is **not implemented**. Only commands explicitly marked implemented below are safe to use.
 
 ## Install in one command (Windows)
 
@@ -10,7 +10,7 @@ Customization toolkit for the **official Stremio Desktop application on Windows*
 iwr -useb https://raw.githubusercontent.com/Zxldrok/StremioX/main/install.ps1 | iex
 ```
 
-The installer detects Stremio, downloads a verified release, installs a portable Node.js runtime if needed, creates the global `stremiox` command and verifies it. Details and isolated test overrides are in `docs/PHASE12_INSTALLER.md`.
+The installer detects Stremio, downloads a verified release, installs a portable Node.js runtime if needed, creates the global `stremiox` command and verifies it. It accepts only the exact `stremiox-<version>-windows-x64.zip` release asset plus its `.sha256` sidecar; a missing or mismatched checksum fails closed. Details and isolated test overrides are in `docs/PHASE12_INSTALLER.md`; release validation is in `docs/PHASE14_STABILITY.md`.
 
 ## Goals
 
@@ -30,7 +30,7 @@ The installer detects Stremio, downloads a verified release, installs a portable
 - The proxy reaches that server through the loopback alias `127.0.0.2` and verifies it before forwarding traffic.
 - No Stremio ASAR entrypoint was found in the installed application.
 
-See `docs/PHASE1_ANALYSIS.md` for evidence, `docs/PHASE2_ARCHITECTURE.md` for the proposed module layout, `docs/PHASE8_LOCAL_UI_OVERLAY.md` for overlay design and validation evidence, `docs/PHASE9_THEMES.md` for themes, `docs/PHASE10_EXTENSIONS.md` for the sandboxed extension system, `docs/PHASE11_MARKETPLACE.md` for the local marketplace foundation, `docs/PHASE12_INSTALLER.md` for distribution, and `docs/PHASE13_REMOTE_MARKETPLACE.md` for signed sources. `docs/STATUS.md` records the currently verified commands and evidence.
+See `docs/PHASE1_ANALYSIS.md` for evidence, `docs/PHASE2_ARCHITECTURE.md` for the proposed module layout, `docs/PHASE8_LOCAL_UI_OVERLAY.md` for overlay design and validation evidence, `docs/PHASE9_THEMES.md` for themes, `docs/PHASE10_EXTENSIONS.md` for the sandboxed extension system, `docs/PHASE11_MARKETPLACE.md` for the local marketplace foundation, `docs/PHASE12_INSTALLER.md` for distribution, `docs/PHASE13_REMOTE_MARKETPLACE.md` for signed sources, and `docs/PHASE14_STABILITY.md` for release, self-update and integrated panel validation. `docs/STATUS.md` records the currently verified commands and evidence.
 
 ## Requirements
 
@@ -56,10 +56,12 @@ pnpm validate:webui
 pnpm validate:overlay
 ```
 
-Validate the bundled signed community catalog and its published package bytes:
+Validate the bundled signed community catalog and its published package bytes, then validate the built release archive:
 
 ```powershell
 pnpm validate:catalog
+pnpm release:pack
+pnpm validate:release
 ```
 
 Run the CLI skeleton:
@@ -79,7 +81,8 @@ pnpm cli -- --help
 | `backup create\|list\|verify\|restore` | Implemented |
 | `apply` / `remove` | Implemented (launcher/shortcut arguments only) |
 | `install` / `uninstall` | Implemented (one-step customization and removal) |
-| `update --check` | Implemented (release check only; re-run the installer to apply) |
+| `update --check` | Implemented (read-only release check) |
+| `update --confirm` | Implemented (downloads, verifies SHA-256, re-runs the bundled installer) |
 | `status` | Implemented |
 | `overlay start` / `overlay status` / `overlay stop` | Implemented |
 | `overlay serve` | Internal (foreground server used by `start`) |
@@ -96,6 +99,7 @@ stremiox install --confirm          # detect, patch and start the overlay
 stremiox status --json
 stremiox uninstall --confirm        # restore the patch and stop the overlay
 stremiox update --check --json
+stremiox update --confirm --json    # apply a verified release update
 ```
 
 `stremiox uninstall` removes the customization. Use `install.ps1 -Uninstall` to remove StremioX itself; add `-Purge` to delete StremioX state as well.
@@ -154,7 +158,19 @@ pnpm cli -- marketplace update aurora-accent --source community --confirm --json
 pnpm cli -- marketplace remove violet-accent --confirm --json
 ```
 
-Replace the example source URL and key file above with a publisher's real values. `market` is an alias for `marketplace`. Without `--source`, install and update stay on the local catalog; `--scope` filters browse/show/overview to `all`, `local` or `remote`. `update --check` is read-only; the applied `update` keeps the old package in `.trash` and rolls back on failure. The bundled `community` source is signed from this repository and can be added with `sources add-default`. No in-overlay management panel is implemented. See `docs/PHASE11_MARKETPLACE.md` for the local foundation and `docs/PHASE13_REMOTE_MARKETPLACE.md` for signed sources.
+Replace the example source URL and key file above with a publisher's real values. `market` is an alias for `marketplace`. Without `--source`, install and update stay on the local catalog; `--scope` filters browse/show/overview to `all`, `local` or `remote`. `update --check` is read-only; the applied `update` keeps the old package in `.trash` and rolls back on failure. The bundled `community` source is signed from this repository and can be added with `sources add-default`. See `docs/PHASE11_MARKETPLACE.md` for the local foundation and `docs/PHASE13_REMOTE_MARKETPLACE.md` for signed sources.
+
+## Integrated control panel
+
+When the overlay is active, a small `SX` launcher appears in the official Stremio Desktop window. Opening it shows a namespaced `#stremiox-panel` drawer with seven tabs: **Home, Marketplace, Themes, Extensions, Settings, Updates, About**. Official navigation, media playback and WebUI assets are untouched.
+
+- Every tab calls the existing backend APIs through narrow `/stremiox/api/*` routes that require the generated overlay token in an `x-stremiox-token` header. There is no second installer, no simulated data and no parallel state store.
+- Marketplace details are metadata-only via `describeCatalogEntry()`; install/update still delegate to the signed marketplace installer. Screenshots are fetched with the token and displayed as blob URLs, never embedded in the official document.
+- Theme activation, deactivation, removal and preview use the existing theme APIs. Previews render in a `sandbox=""` iframe so theme CSS never affects the official Stremio document.
+- Source management is exposed in Settings, along with overlay/backend status and the append-only audit log; Updates reports the real release check and About reports the real repository/version metadata.
+- The panel CSS/JS are generated into `/stremiox/inject.css` and `/stremiox/inject.js` after the official asset tags, alongside badge CSS/JS, enabled themes/extensions and `custom.css`/`custom.js`.
+
+See `docs/PHASE14_STABILITY.md` for the HTTP/API and headless-browser verification evidence.
 
 ## Safety
 
@@ -175,7 +191,7 @@ StremioX must create and verify a backup before any mutation. The detector reads
 11. Local/offline marketplace foundation — implemented.
 12. One-command installer, global command, top-level install/uninstall/update check — implemented.
 13. Signed multi-source marketplace with provenance, integrity checks and GUI-shaped overview API — implemented.
-14. `doctor`, applied self-update, in-overlay management panel — planned.
+14. Verified Windows x64 release, applied self-update, integrated in-overlay management panel — implemented; `doctor` remains planned.
 
 ## License
 

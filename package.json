@@ -1,6 +1,6 @@
 {
   "name": "stremiox",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "Customization toolkit for official Stremio Desktop on Windows",
   "license": "MIT",
@@ -23,7 +23,8 @@
     "prevalidate:catalog": "pnpm build",
     "validate:catalog": "node tools/verify-catalog.mjs",
     "prerelease:pack": "pnpm build",
-    "release:pack": "node tools/build-release.mjs"
+    "release:pack": "node tools/build-release.mjs",
+    "validate:release": "node tools/validate-release.mjs"
   },
   "devDependencies": {
     "@types/node": "^24.10.1",

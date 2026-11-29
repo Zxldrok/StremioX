@@ -297,6 +297,19 @@ export interface MarketplaceShowResult {
   digest: string;
 }
 
+/** Metadata-only detail view for the GUI; never materializes package files. */
+export interface MarketplaceEntryDetails {
+  entry: MarketplaceEntry;
+  installedVersion: string | null;
+  dependencies: Array<{
+    id: string;
+    kind: MarketplaceKind;
+    version: string;
+    available: boolean;
+  }>;
+  compatibilityIssues: string[];
+}
+
 export interface MarketplaceUpdateInfo {
   id: string;
   kind: MarketplaceKind;

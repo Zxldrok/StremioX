@@ -43,6 +43,25 @@ function Get-Override {
   return $Fallback
 }
 
+function Normalize-ReleaseVersion {
+  param([string]$Tag)
+  return ($Tag -replace '^v', '').Trim()
+}
+
+function Read-ReleaseChecksum {
+  param([string]$HashPath, [string]$ExpectedName)
+  $line = (Get-Content -LiteralPath $HashPath -TotalCount 1).Trim()
+  $parts = $line -split '\s+'
+  if ($parts.Count -lt 2) { throw "Malformed release checksum file: $HashPath" }
+  $hash = $parts[0].ToLowerInvariant()
+  $name = ($parts[1..($parts.Count - 1)] -join ' ')
+  if ($hash -notmatch '^[a-f0-9]{64}$') { throw "Release checksum is not a SHA-256 digest: $HashPath" }
+  if ((Split-Path -Leaf $name) -ine (Split-Path -Leaf $ExpectedName)) {
+    throw "Release checksum names '$name' but '$ExpectedName' was downloaded"
+  }
+  return $hash
+}
+
 if ([Environment]::OSVersion.Platform -ne [PlatformID]::Win32NT) {
   throw 'StremioX supports Windows only.'
 }
@@ -89,7 +108,7 @@ function Remove-StremioX {
     catch { Write-WarnStep "Patch removal reported: $($_.Exception.Message)" }
   }
 
-  foreach ($name in @('stremiox.cmd', 'stremiox.ps1')) {
+  foreach ($name in @('stremiox.cmd', 'stremiox.ps1', 'install.json')) {
     $path = Join-Path $BinDir $name
     if (Test-Path -LiteralPath $path) {
       Remove-Item -LiteralPath $path -Force
@@ -97,13 +116,17 @@ function Remove-StremioX {
     }
   }
 
-  $userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
-  if ($userPath) {
-    $parts = $userPath -split ';' | Where-Object { $_ -and $_.TrimEnd('\') -ine $BinDir }
-    $updated = $parts -join ';'
-    if ($updated -ne $userPath) {
-      [Environment]::SetEnvironmentVariable('Path', $updated, 'User')
-      Write-Step "Removed $BinDir from the user PATH"
+  if ($SkipPath) {
+    Write-WarnStep 'PATH cleanup skipped by override'
+  } else {
+    $userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
+    if ($userPath) {
+      $parts = $userPath -split ';' | Where-Object { $_ -and $_.TrimEnd('\') -ine $BinDir }
+      $updated = $parts -join ';'
+      if ($updated -ne $userPath) {
+        [Environment]::SetEnvironmentVariable('Path', $updated, 'User')
+        Write-Step "Removed $BinDir from the user PATH"
+      }
     }
   }
 
@@ -166,14 +189,21 @@ function Resolve-ReleaseArtifact {
   } else {
     "https://api.github.com/repos/$Repo/releases/tags/$Version"
   }
-  $release = Invoke-RestMethod -Uri $api -Headers @{ 'User-Agent' = 'stremiox-installer' }
-  $asset = $release.assets |
-    Where-Object { $_.name -like "*$AssetSuffix" -and $_.name -notlike '*.sha256' } |
-    Select-Object -First 1
-  if (-not $asset) { throw "No $AssetSuffix asset found for $($release.tag_name)" }
+  try {
+    $release = Invoke-RestMethod -Uri $api -Headers @{ 'User-Agent' = 'stremiox-installer' }
+  } catch {
+    if ($Version -eq 'latest' -or $Version -match '^v') { throw }
+    $api = "https://api.github.com/repos/$Repo/releases/tags/v$Version"
+    $release = Invoke-RestMethod -Uri $api -Headers @{ 'User-Agent' = 'stremiox-installer' }
+  }
+  $releaseVersion = Normalize-ReleaseVersion -Tag ([string]$release.tag_name)
+  if (-not $releaseVersion) { throw "Release $($release.tag_name) has no usable version" }
+  $expectedAsset = "stremiox-$releaseVersion-windows-x64.zip"
+  $asset = $release.assets | Where-Object { $_.name -eq $expectedAsset } | Select-Object -First 1
+  if (-not $asset) { throw "Release $($release.tag_name) does not contain $expectedAsset" }
   $hashAsset = $release.assets | Where-Object { $_.name -eq ($asset.name + '.sha256') } | Select-Object -First 1
-  $hashUrl = $null
-  if ($hashAsset) { $hashUrl = $hashAsset.browser_download_url }
+  if (-not $hashAsset) { throw "Release $($release.tag_name) does not contain $expectedAsset.sha256" }
+  $hashUrl = $hashAsset.browser_download_url
 
   Write-Step "Using release $($release.tag_name)"
   return [pscustomobject]@{
@@ -188,6 +218,10 @@ function Save-Download {
   param([string]$Url, [string]$Destination)
   if ($Url -match '^file://') {
     Copy-Item -LiteralPath ([uri]$Url).LocalPath -Destination $Destination -Force
+    return
+  }
+  if (Test-Path -LiteralPath $Url) {
+    Copy-Item -LiteralPath $Url -Destination $Destination -Force
     return
   }
   Invoke-WebRequest -Uri $Url -OutFile $Destination -UseBasicParsing
@@ -213,15 +247,15 @@ function Install-PortableNode {
     $nodeZip = "https://nodejs.org/dist/$($nodeRelease.version)/node-$($nodeRelease.version)-win-x64.zip"
     $shaContent = (Invoke-WebRequest -Uri "https://nodejs.org/dist/$($nodeRelease.version)/SHASUMS256.txt" -UseBasicParsing).Content
     $line = $shaContent -split "`r?`n" | Where-Object { $_ -match 'win-x64\.zip$' } | Select-Object -First 1
-    if ($line) { $nodeSha = $line.Split()[0] }
+    if (-not $line) { throw 'Portable Node.js SHA-256 entry was not found' }
+    $nodeSha = $line.Split()[0]
   }
+  if (-not $nodeSha) { throw 'A SHA-256 checksum is required for the portable Node.js runtime' }
 
   $zipPath = Join-Path $TempDir 'stremiox-node.zip'
   Save-Download -Url $nodeZip -Destination $zipPath
-  if ($nodeSha) {
-    $actual = (Get-FileHash -LiteralPath $zipPath -Algorithm SHA256).Hash.ToLowerInvariant()
-    if ($actual -ne $nodeSha.ToLowerInvariant()) { throw 'Portable Node.js checksum mismatch' }
-  }
+  $actual = (Get-FileHash -LiteralPath $zipPath -Algorithm SHA256).Hash.ToLowerInvariant()
+  if ($actual -ne $nodeSha.ToLowerInvariant()) { throw 'Portable Node.js checksum mismatch' }
 
   $extractPath = Join-Path $TempDir 'node-extract'
   if (Test-Path -LiteralPath $extractPath) { Remove-Item -LiteralPath $extractPath -Recurse -Force }
@@ -253,25 +287,26 @@ $zipPath = $artifact.Path
 if (-not $zipPath) { $zipPath = Join-Path $TempDir 'stremiox-release.zip' }
 if (-not $artifact.Path) { Save-Download -Url $artifact.Url -Destination $zipPath }
 
-$expectedHash = $null
-if ($artifact.Hash -and (Test-Path -LiteralPath $artifact.Hash)) {
-  $expectedHash = (Get-Content -LiteralPath $artifact.Hash -TotalCount 1).Trim().Split()[0]
-} elseif ($artifact.HashUrl) {
-  try {
-    $hashPath = Join-Path $TempDir 'stremiox-release.sha256'
-    Save-Download -Url $artifact.HashUrl -Destination $hashPath
-    $expectedHash = (Get-Content -LiteralPath $hashPath -TotalCount 1).Trim().Split()[0]
-  } catch {
-    Write-WarnStep "Release checksum could not be downloaded: $($_.Exception.Message)"
+$archiveName = Split-Path -Leaf $zipPath
+if ($artifact.Hash) {
+  if (-not (Test-Path -LiteralPath $artifact.Hash)) {
+    throw "Release checksum sidecar is missing: $($artifact.Hash)"
   }
-}
-if ($expectedHash) {
-  $actualHash = (Get-FileHash -LiteralPath $zipPath -Algorithm SHA256).Hash.ToLowerInvariant()
-  if ($actualHash -ne $expectedHash.ToLowerInvariant()) { throw 'Release checksum mismatch' }
-  Write-Step 'Release SHA-256 verified'
+  $expectedHash = Read-ReleaseChecksum -HashPath $artifact.Hash -ExpectedName $archiveName
+} elseif ($artifact.HashUrl) {
+  $hashPath = Join-Path $TempDir 'stremiox-release.sha256'
+  try {
+    Save-Download -Url $artifact.HashUrl -Destination $hashPath
+  } catch {
+    throw "Release checksum could not be downloaded: $($_.Exception.Message)"
+  }
+  $expectedHash = Read-ReleaseChecksum -HashPath $hashPath -ExpectedName $archiveName
 } else {
-  Write-WarnStep 'No release checksum was available; continuing with the downloaded archive'
+  throw 'No release checksum is available; refusing to install an unverified archive'
 }
+$actualHash = (Get-FileHash -LiteralPath $zipPath -Algorithm SHA256).Hash.ToLowerInvariant()
+if ($actualHash -ne $expectedHash.ToLowerInvariant()) { throw 'Release checksum mismatch' }
+Write-Step 'Release SHA-256 verified'
 
 $extractPath = Join-Path $TempDir 'release-extract'
 New-Item -ItemType Directory -Force $extractPath | Out-Null
@@ -285,11 +320,19 @@ if (-not $payload) {
 }
 $payloadPath = if ($payload -is [IO.DirectoryInfo]) { $payload.FullName } else { $payload }
 
-$nodeExe = Resolve-NodeExecutable
-Write-Step "Using Node.js at $nodeExe"
-
+$previousRuntime = $null
 if (Test-Path -LiteralPath $InstallDir) {
   if ($Force) {
+    $runtimeDir = Join-Path $InstallDir 'runtime'
+    if (Test-Path -LiteralPath $runtimeDir) {
+      $previousRuntime = Join-Path (Split-Path -Parent $InstallDir) ("stremiox-runtime-" + [guid]::NewGuid().ToString('N'))
+      try {
+        Move-Item -LiteralPath $runtimeDir -Destination $previousRuntime
+      } catch {
+        Write-WarnStep "Existing portable runtime could not be preserved: $($_.Exception.Message)"
+        $previousRuntime = $null
+      }
+    }
     Remove-Item -LiteralPath $InstallDir -Recurse -Force
   } else {
     $backupDir = "$InstallDir.backup-$(Get-Date -Format yyyyMMdd-HHmmss)"
@@ -298,7 +341,17 @@ if (Test-Path -LiteralPath $InstallDir) {
   }
 }
 New-Item -ItemType Directory -Force $InstallDir | Out-Null
+if ($previousRuntime -and (Test-Path -LiteralPath $previousRuntime)) {
+  try {
+    Move-Item -LiteralPath $previousRuntime -Destination (Join-Path $InstallDir 'runtime')
+  } catch {
+    Write-WarnStep "Portable runtime could not be restored: $($_.Exception.Message)"
+  }
+}
 Copy-Item -Path (Join-Path $payloadPath '*') -Destination $InstallDir -Recurse -Force
+
+$nodeExe = Resolve-NodeExecutable
+Write-Step "Using Node.js at $nodeExe"
 
 New-Item -ItemType Directory -Force $BinDir | Out-Null
 $entry = Join-Path $InstallDir 'stremiox.mjs'
@@ -310,6 +363,20 @@ setlocal
 exit /b %ERRORLEVEL%
 "@ | Set-Content -LiteralPath $shim -Encoding ASCII -Force
 Write-Step "Created global command $shim"
+
+$versionFile = Join-Path $InstallDir 'VERSION'
+$installedVersion = if (Test-Path -LiteralPath $versionFile) {
+  (Get-Content -LiteralPath $versionFile -TotalCount 1).Trim()
+} else {
+  Normalize-ReleaseVersion -Tag $Version
+}
+@{
+  version     = $installedVersion
+  installedAt = (Get-Date).ToUniversalTime().ToString('o')
+  installDir  = $InstallDir
+  binDir      = $BinDir
+  nodeExe     = $nodeExe
+} | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $InstallDir 'install.json') -Encoding UTF8 -Force
 
 if (-not $SkipPath) {
   $userPath = [Environment]::GetEnvironmentVariable('Path', 'User')

@@ -101,6 +101,12 @@ async function* walk(directory) {
 
 async function main() {
   const rootPackage = JSON.parse(await readFile(path.join(ROOT, "package.json"), "utf8"));
+  const coreVersion = await import(new URL("../packages/core/dist/version.js", import.meta.url).href);
+  if (coreVersion.STREMIOX_VERSION !== rootPackage.version) {
+    throw new Error(
+      `Version mismatch: package.json=${rootPackage.version}, core=${coreVersion.STREMIOX_VERSION}`,
+    );
+  }
   const version = rootPackage.version;
   const archiveName = `stremiox-${version}-windows-x64.zip`;
   const files = [];
@@ -164,6 +170,10 @@ async function main() {
     name: "uninstall.ps1",
     data: await readFile(path.join(ROOT, "tools", "uninstall.ps1")),
   });
+  files.push({
+    name: "install.ps1",
+    data: await readFile(path.join(ROOT, "install.ps1")),
+  });
 
   await mkdir(RELEASE_DIR, { recursive: true });
   const archivePath = path.join(RELEASE_DIR, archiveName);
@@ -175,10 +185,11 @@ async function main() {
     path.join(RELEASE_DIR, `${archiveName}.sha256`),
     `${checksum}  ${archiveName}\n`,
   );
-  await copyFile(archivePath, path.join(RELEASE_DIR, "stremiox-windows-x64.zip"));
-  await copyFile(
-    path.join(RELEASE_DIR, `${archiveName}.sha256`),
-    path.join(RELEASE_DIR, "stremiox-windows-x64.zip.sha256"),
+  const aliasName = "stremiox-windows-x64.zip";
+  await copyFile(archivePath, path.join(RELEASE_DIR, aliasName));
+  await writeFile(
+    path.join(RELEASE_DIR, `${aliasName}.sha256`),
+    `${checksum}  ${aliasName}\n`,
   );
 
   process.stdout.write(

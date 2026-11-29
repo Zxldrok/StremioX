@@ -1,5 +1,8 @@
 import type { Version } from "./types.js";
 
+/** Single source of truth for the StremioX release version. */
+export const STREMIOX_VERSION = "0.2.0";
+
 const VERSION_PATTERN = /^v?(\d+)\.(\d+)\.(\d+)$/;
 
 export function parseVersion(value: string): Version | undefined {

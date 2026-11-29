@@ -33,7 +33,7 @@ async function runCli(args: readonly string[], env: NodeJS.ProcessEnv = {}): Pro
 test("exposes a stable CLI version", async () => {
   const result = await runCli(["--version"]);
   assert.equal(result.code, 0, result.stderr);
-  assert.equal(result.stdout.trim(), "0.1.0");
+  assert.equal(result.stdout.trim(), "0.2.0");
 });
 
 test("checks for releases through an injectable version endpoint", async () => {
@@ -48,10 +48,13 @@ test("checks for releases through an injectable version endpoint", async () => {
       latestVersion: string;
       updateAvailable: boolean;
       checkOnly: boolean;
+      applied: boolean;
+      appliedVersion: string | null;
+      installer: string | null;
     };
   };
   assert.equal(payload.status, "ok");
-  assert.equal(payload.data.currentVersion, "0.1.0");
+  assert.equal(payload.data.currentVersion, "0.2.0");
   assert.equal(payload.data.latestVersion, "9.9.9");
   assert.equal(payload.data.updateAvailable, true);
   assert.equal(payload.data.checkOnly, true);

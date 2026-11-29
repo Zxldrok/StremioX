@@ -91,6 +91,9 @@ importers:
       '@stremiox/extensions':
         specifier: workspace:*
         version: link:../extensions
+      '@stremiox/marketplace':
+        specifier: workspace:*
+        version: link:../marketplace
       '@stremiox/themes':
         specifier: workspace:*
         version: link:../themes

@@ -1,4 +1,4 @@
-import { atomicWriteJson, ensureDirectory, parseVersion } from "@stremiox/core";
+import { atomicWriteJson, ensureDirectory, ok, parseVersion, readTextFile } from "@stremiox/core";
 import { open } from "node:fs/promises";
 import path from "node:path";
 import { contextFromDetection } from "./detector.js";
@@ -66,6 +66,46 @@ export async function appendAudit(
   } finally {
     await handle.close();
   }
+}
+
+function isAuditEntry(value: unknown): value is AuditEntry {
+  if (typeof value !== "object" || value === null) return false;
+  const entry = value as Partial<AuditEntry>;
+  return entry.version === MARKETPLACE_SCHEMA_VERSION &&
+    typeof entry.at === "string" &&
+    typeof entry.action === "string" &&
+    typeof entry.source === "string" &&
+    typeof entry.digest === "string" &&
+    typeof entry.decision === "string";
+}
+
+/** Newest-first audit reader for the integrated GUI. Malformed tail lines are ignored. */
+export async function readAuditLog(options: {
+  env?: NodeJS.ProcessEnv;
+  limit?: number;
+} = {}): Promise<import("@stremiox/core").OperationResult<AuditEntry[]>> {
+  const env = options.env ?? process.env;
+  const limit = Math.max(1, Math.min(200, Math.floor(options.limit ?? 50)));
+  let text: string;
+  try {
+    text = await readTextFile(getAuditLogPath(env));
+  } catch {
+    return ok([], "No marketplace audit entries yet");
+  }
+  const entries: AuditEntry[] = [];
+  let skipped = 0;
+  for (const line of text.split(/\r?\n/).reverse()) {
+    if (line.trim() === "") continue;
+    try {
+      const parsed: unknown = JSON.parse(line);
+      if (isAuditEntry(parsed)) entries.push(parsed);
+      else skipped += 1;
+    } catch {
+      skipped += 1;
+    }
+    if (entries.length >= limit) break;
+  }
+  return ok(entries, `${entries.length} audit entry(s)${skipped > 0 ? `, ${skipped} skipped` : ""}`);
 }
 
 export function createAuditEntry(options: {

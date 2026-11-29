@@ -22,7 +22,7 @@ Last updated: 2026-11-29
 | Reversible managed-launcher strategy | Unit tests and isolated CLI apply/status/remove smoke test pass |
 | Reversible shortcut-arguments strategy | Unit tests and isolated CLI apply/remove smoke test pass |
 | Active patch status | `status --json` verified in isolated CLI smoke test |
-| Local overlay server with HTML patching, asset allowlist, and SHA-256 cache | Overlay unit/integration tests pass (13/13 in the final suite) |
+| Local overlay server with HTML patching, asset allowlist, and SHA-256 cache | Overlay unit/integration tests pass (15/15 in the final suite) |
 | Loopback proxy with Stremio backend verification | End-to-end validation reports `/settings` → `200` via `127.0.0.2:11470` |
 | Overlay CLI `start` / `status` / `stop` | Isolated CLI smoke test on port `11479` passed |
 | Official shell end-to-end overlay validation | `pnpm validate:overlay` passed with real `stremio.exe` `4.4.181` |
@@ -42,26 +42,29 @@ Last updated: 2026-11-29
 | Example extension package | `examples/extensions/badge-note` installed, enabled, disabled, and uninstalled in an isolated `APPDATA` |
 | Full repository validation after extensions | `pnpm build`, `pnpm typecheck`, `pnpm test`, `pnpm validate:webui`, and `pnpm validate:overlay` all pass |
 | Hardened backup/restore and patching | Managed-target allowlist, link/junction/hardlink rejection, hash and process re-checks before each write, non-Windows fail-closed, conservative version range; focused tests pass in `backup`, `patcher`, `detector`, and `core` |
-| Hardened overlay proxy/daemon/assets | Token on every `/stremiox/*` control/injection endpoint, header allowlist, request/response timeouts, host+port self-loop guard, PID/orphan handling, HTTPS-only cache with quota/single-flight; 13 overlay tests pass |
+| Hardened overlay proxy/daemon/assets | Token on every `/stremiox/*` control/injection endpoint, header allowlist, request/response timeouts, host+port self-loop guard, PID/orphan handling, HTTPS-only cache with quota/single-flight; 15 overlay tests pass |
 | Hardened theme/extension packages | Safe install paths, degraded composition, CSS network-URL sanitization, integrity helpers, opaque-origin + nonce + `MessagePort` sandbox; 9 theme and 12 extension tests pass |
 | Local marketplace foundation (`@stremiox/marketplace`) | 19 marketplace tests (18 pass, 1 Windows symlink skip); isolated CLI smoke verified browse/show/sources/install/update `--check`/applied update/remove |
 | MIT license and Windows CI | `LICENSE` added; `.github/workflows/ci.yml` runs install/build/typecheck/test on `windows-latest` |
-| Release packaging | `pnpm release:pack` produced a 325-entry ZIP with SHA-256 sidecar; extracted entrypoint returned `0.1.0` |
-| One-command installer and global shim | `install.ps1` verified with an isolated release ZIP and `APPDATA`/`LOCALAPPDATA`; SHA-256 verified, shim created, `stremiox --version` returned `0.1.0` |
+| Release packaging | `pnpm release:pack` produced `stremiox-0.2.0-windows-x64.zip` (350 entries) with SHA-256 sidecar; `pnpm validate:release` verifies tag/version, exact asset name, sidecar name/digest, required entries and packaged versions |
+| One-command installer and global shim | `install.ps1` verified with an isolated release ZIP and `APPDATA`/`LOCALAPPDATA`; SHA-256 verified, shim created, `stremiox --version` returned `0.2.0` |
 | Installer uninstall | `install.ps1 -Uninstall` removed the isolated shim and install directory, keeping StremioX state by default |
-| CLI `install` / `uninstall` / `update --check` | `install --strategy managed-launcher --no-overlay --confirm` and `uninstall --confirm` verified with isolated state; `update --check --json` verified with an injected release endpoint; 3 new CLI unit tests pass |
+| CLI `install` / `uninstall` / `update --check` / `update --confirm` | `install --strategy managed-launcher --no-overlay --confirm` and `uninstall --confirm` verified with isolated state; `update --check --json` verified with an injected release endpoint; applied update verified end-to-end with a local release server and bundled installer; 3 CLI unit tests pass |
 | Signed multi-source marketplace | Ed25519 key pinning, signature threshold, wrong-key/tamper rejection, priority merge, local fallback, source removal, local-only defaults, and remote install/update provenance verified by `pnpm --filter @stremiox/marketplace test` |
 | GUI-shaped marketplace overview API | `marketplace overview --json` verified in isolated CLI smoke; source cache status, entries, installed records and counts returned without a network fetch |
 | Bundled signed community catalog | `pnpm validate:catalog` verified signature `community-2026`, entry `theme/aurora-accent@1.0.0`, published file hashes and manifest; envelope digest `d8c8b1db662948ded443f3e674c43a343f84dde72af79ce27060f7a4f154cf1e`; `.gitattributes` keeps signed bytes byte-stable and CI runs catalog validation on every build |
 | Phase 13 CLI surface | `--help`, `sources add-default --confirm --json`, `sources list --json`, `overview --json` and `browse --scope local --json` verified with isolated environment variables |
+| Strict release publishing | `.github/workflows/release.yml` triggers only on `v*`, requires tag/version agreement and exact `.zip` + `.sha256` assets, and publishes with `gh release create --verify-tag`; CI runs `pnpm validate:release` |
+| Hardened installer/uninstaller | Exact asset/checksum selection, `install.json`, `-SkipPath`, portable-runtime preservation, install-root marker guard, protected-directory guard; isolated install/update/uninstall and refusal tests pass |
+| Applied self-update | `stremiox update --confirm` downloads, checks the sidecar filename/digest and SHA-256, then re-runs the bundled installer; local end-to-end test covers check, apply, URL overrides and checksum fail-closed |
+| Integrated in-overlay control panel | Seven real API-backed tabs, token-protected `/stremiox/api/*`, metadata-only details, isolated theme preview, blob-URL media, source management and audit log; HTTP/API tests and headless-browser QA pass |
+| Phase 14 documentation | `docs/PHASE14_STABILITY.md` records release, self-update, panel and validation evidence |
 
-Current totals after all phases: `pnpm test` → **92 tests, 89 passed, 3 skipped** (core 5, detector 9, themes 9, extensions 12, backup 14, marketplace 19, overlay 13, patcher 8, cli 3). All three skips are Windows `EPERM` on file-symlink creation in tests; junction/hardlink cases are covered and rejected.
+Current totals after all phases: `pnpm test` → **94 tests, 91 passed, 3 skipped** (core 5, detector 9, themes 9, extensions 12, backup 14, marketplace 19, overlay 15, patcher 8, cli 3). All three skips are Windows `EPERM` on file-symlink creation in tests; junction/hardlink cases are covered and rejected.
 
 ## Not implemented
 
 - `doctor`
-- Applied self-update (re-run `install.ps1` instead)
-- In-overlay management panel
 - Any mutation of Stremio installation files
 
 ## Safety status
@@ -89,6 +92,11 @@ Current totals after all phases: `pnpm test` → **92 tests, 89 passed, 3 skippe
 - Remote trust is pinned locally in `catalogs/sources.json`; catalogs cannot self-declare `verified`, and a signature threshold of distinct pinned Ed25519 keys is enforced.
 - A failed refresh leaves cached snapshots unchanged. Removing or disabling a source removes its catalog from the effective view; source removal purges its cached snapshot. Default install/update remain local-only unless `--source` is supplied.
 - Phase 13 CLI smoke tests used isolated environment variables and did not contact a catalog URL; deterministic marketplace tests inject a fetcher.
+- Release assets are strictly name-matched (`stremiox-<version>-windows-x64.zip` plus `.sha256`); a missing or mismatched sidecar stops installation or update before any extraction.
+- The installer uninstaller refuses non-StremioX directories and protected Windows paths, and honors `-SkipPath` so isolated tests never touch the real user `PATH`.
+- Applied self-update verifies both the sidecar filename and the archive SHA-256, re-runs the bundled installer with `-SkipPath -SkipStremioDetection -SkipApply`, and preserves the portable runtime.
+- The integrated panel is generated into the trusted `/stremiox/inject.css` and `/stremiox/inject.js` assets; its API requires `x-stremiox-token`, and media/theme previews are isolated (blob URLs and `sandbox=""` iframe).
+- Isolated Phase 14 validation used temporary install, bin, temp, `APPDATA` and `LOCALAPPDATA` directories. No real Stremio installation file, shortcut, account, library, credential, user `PATH` or user StremioX state was modified.
 
 ## Commands used for verification
 
@@ -145,6 +153,11 @@ node --import tsx packages\cli\src\index.ts install --strategy managed-launcher 
 node --import tsx packages\cli\src\index.ts uninstall --confirm --json
 node --import tsx packages\cli\src\index.ts update --check --json
 pnpm validate:catalog
+pnpm release:pack
+pnpm validate:release
+pnpm --filter @stremiox/overlay test
+node %TEMP%\opencode\stremiox-selfupdate-test.mjs
+powershell -NoProfile -ExecutionPolicy Bypass -File %TEMP%\opencode\stremiox-isolated-install-test.ps1
 ```
 
 All CLI smoke commands used a temporary `APPDATA` / `LOCALAPPDATA` / `USERPROFILE` / `TEMP` / `TMP`. `tools/smoke-marketplace.mjs` creates the local fixture inside that isolated root before the marketplace commands run.
