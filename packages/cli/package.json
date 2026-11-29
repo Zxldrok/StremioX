@@ -21,6 +21,7 @@
     "@stremiox/core": "workspace:*",
     "@stremiox/detector": "workspace:*",
     "@stremiox/extensions": "workspace:*",
+    "@stremiox/marketplace": "workspace:*",
     "@stremiox/overlay": "workspace:*",
     "@stremiox/patcher": "workspace:*",
     "@stremiox/themes": "workspace:*"
