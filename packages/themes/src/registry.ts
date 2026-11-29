@@ -2,16 +2,16 @@ import { readdir } from "node:fs/promises";
 import {
   atomicWriteJson,
   fail,
-  isDirectory,
   ok,
-  readJsonFile,
   type OperationResult,
 } from "@stremiox/core";
 import {
+  assertSafePackageDirectory,
+  assertSafePackageFile,
   getThemeContextPath,
   getThemeDirectory,
-  getThemeManifestPath,
   getThemesHome,
+  readSafeJsonFile,
   readThemeContext,
 } from "./paths.js";
 import { isSafeThemeId, parseThemeManifest, ThemeManifestError } from "./manifest.js";
@@ -47,11 +47,14 @@ export async function loadInstalledTheme(
   if (!isSafeThemeId(id)) {
     return { id, root, issues: ["invalid theme id"] };
   }
-  if (!(await isDirectory(root))) {
-    return { id, root, issues: ["theme is not installed"] };
+  try {
+    await assertSafePackageDirectory(root, `theme '${id}'`);
+  } catch {
+    return { id, root, issues: ["theme is not installed or is not a real directory"] };
   }
   try {
-    const raw = await readJsonFile<unknown>(getThemeManifestPath(id, env));
+    const safe = await assertSafePackageFile(root, "manifest.json", "manifest.json");
+    const raw = await readSafeJsonFile<unknown>(safe.path, "manifest.json");
     const manifest: ThemeManifest = parseThemeManifest(raw);
     if (manifest.id !== id) {
       return { id, root, issues: [`manifest id is '${manifest.id}', expected '${id}'`] };

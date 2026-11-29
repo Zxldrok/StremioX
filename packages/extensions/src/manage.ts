@@ -12,6 +12,7 @@ import {
   type StremioXState,
 } from "@stremiox/core";
 import { checkExtensionCompatibility } from "./compatibility.js";
+import { verifyInstalledExtensionFiles } from "./install.js";
 import { isSafeExtensionId } from "./manifest.js";
 import {
   getExtensionDirectory,
@@ -111,7 +112,12 @@ export async function listExtensions(
   ]);
   const enabled = new Set(normalizeEnabled(state));
 
-  return entries.map((entry) => {
+  return Promise.all(entries.map(async (entry) => {
+    // `valid` must reflect on-disk integrity, not only a parsed manifest.
+    const fileIssues = entry.manifest
+      ? await verifyInstalledExtensionFiles(entry.id, env)
+      : [];
+    const issues = [...entry.issues, ...fileIssues];
     const compatibility = entry.manifest
       ? checkExtensionCompatibility(entry.manifest, context)
       : { compatible: false, issues: [] as string[] };
@@ -120,14 +126,14 @@ export async function listExtensions(
       name: entry.manifest?.name ?? entry.id,
       version: entry.manifest?.version ?? null,
       enabled: enabled.has(entry.id),
-      valid: entry.manifest !== undefined && entry.issues.length === 0,
-      compatible: compatibility.compatible && entry.issues.length === 0,
+      valid: entry.manifest !== undefined && issues.length === 0,
+      compatible: compatibility.compatible && issues.length === 0,
       permissions: entry.manifest?.permissions ?? [],
       shellRange: entry.manifest?.stremioShellRange ?? null,
       uiBuild: entry.manifest?.stremioUiBuild ?? null,
-      issues: [...entry.issues, ...compatibility.issues],
+      issues: [...issues, ...compatibility.issues],
     };
-  });
+  }));
 }
 
 export async function enableExtension(

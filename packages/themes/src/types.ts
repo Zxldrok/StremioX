@@ -80,6 +80,20 @@ export interface ThemeCompositionResult {
   issues: string[];
 }
 
+/** Integrity helpers for consumers (e.g. a Marketplace) that must require hashes. */
+export interface IntegrityCoverage {
+  files: string[];
+  missingHashes: string[];
+  complete: boolean;
+}
+
+export interface ThemeIntegrityReport {
+  complete: boolean;
+  valid: boolean;
+  missingHashes: string[];
+  issues: string[];
+}
+
 export interface InstallThemeOptions {
   source: string;
   env?: NodeJS.ProcessEnv;

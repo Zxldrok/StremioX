@@ -58,8 +58,16 @@ function isReservedName(value: string): boolean {
   return WINDOWS_RESERVED_NAMES.has(stem);
 }
 
+/** Windows reserved names are checked on *every* segment, not just the last. */
+function hasReservedSegment(pathValue: string, separator: string): boolean {
+  return pathValue.split(separator).some((segment) => isReservedName(segment));
+}
+
 export function isSafeExtensionId(value: string): boolean {
-  return ID_PATTERN.test(value) && !isReservedName(value);
+  return ID_PATTERN.test(value)
+    && !value.endsWith(".")
+    && !value.endsWith(" ")
+    && !hasReservedSegment(value, ".");
 }
 
 export function assertSafeExtensionId(value: string, label = "extension id"): string {
@@ -109,10 +117,18 @@ function readRelativePath(value: unknown, label: string): string {
   if (!SAFE_PATH_PATTERN.test(value)) {
     throw new ExtensionManifestError(`${label} contains unsupported path characters`);
   }
-  if (isReservedName(baseName(value))) {
+  if (hasReservedSegment(value, "/")) {
     throw new ExtensionManifestError(`${label} uses a reserved Windows file name`);
   }
   return value;
+}
+
+/** Unlike readText(), this never trims the value: trailing dots/spaces are rejected. */
+function readId(value: unknown, label: string): string {
+  if (typeof value !== "string" || value !== value.trim()) {
+    throw new ExtensionManifestError(`${label} must be an untrimmed lowercase slug`);
+  }
+  return assertSafeExtensionId(value, label);
 }
 
 function readPathList(
@@ -183,9 +199,7 @@ export function parseExtensionManifest(value: unknown): ExtensionManifest {
     throw new ExtensionManifestError(`unsupported manifest schemaVersion: ${String(schemaVersion)}`);
   }
 
-  const id = assertSafeExtensionId(
-    readText(value.id, "id", 64, { required: true }) ?? "",
-  );
+  const id = readId(value.id, "id");
   const name = readText(value.name, "name", 120, { required: true }) ?? "";
   const version = readText(value.version, "version", 32, { required: true }) ?? "";
   if (!parseVersion(version)) {
@@ -232,10 +246,7 @@ export function parseExtensionManifest(value: unknown): ExtensionManifest {
   if (!Array.isArray(requiresRaw)) throw new ExtensionManifestError("requires must be an array");
   const requires: string[] = [];
   for (const [index, item] of requiresRaw.entries()) {
-    const dependency = assertSafeExtensionId(
-      readText(item, `requires[${index}]`, 64, { required: true }) ?? "",
-      `requires[${index}]`,
-    );
+    const dependency = readId(item, `requires[${index}]`);
     if (dependency === id) throw new ExtensionManifestError("an extension cannot require itself");
     if (requires.includes(dependency)) {
       throw new ExtensionManifestError(`requires contains duplicate extension: ${dependency}`);

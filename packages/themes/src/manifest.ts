@@ -42,8 +42,16 @@ function isReservedName(value: string): boolean {
   return WINDOWS_RESERVED_NAMES.has(stem);
 }
 
+/** Windows reserved names are checked on *every* segment, not just the last. */
+function hasReservedSegment(pathValue: string, separator: string): boolean {
+  return pathValue.split(separator).some((segment) => isReservedName(segment));
+}
+
 export function isSafeThemeId(value: string): boolean {
-  return ID_PATTERN.test(value) && !isReservedName(value);
+  return ID_PATTERN.test(value)
+    && !value.endsWith(".")
+    && !value.endsWith(" ")
+    && !hasReservedSegment(value, ".");
 }
 
 export function assertSafeThemeId(value: string, label = "theme id"): string {
@@ -93,11 +101,18 @@ function readRelativePath(value: unknown, label: string): string {
   if (!SAFE_PATH_PATTERN.test(value)) {
     throw new ThemeManifestError(`${label} contains unsupported path characters`);
   }
-  const name = baseName(value);
-  if (isReservedName(name)) {
+  if (hasReservedSegment(value, "/")) {
     throw new ThemeManifestError(`${label} uses a reserved Windows file name`);
   }
   return value;
+}
+
+/** Unlike readText(), this never trims the value: trailing dots/spaces are rejected. */
+function readId(value: unknown, label: string): string {
+  if (typeof value !== "string" || value !== value.trim()) {
+    throw new ThemeManifestError(`${label} must be an untrimmed lowercase slug`);
+  }
+  return assertSafeThemeId(value, label);
 }
 
 function readPathList(
@@ -154,9 +169,7 @@ export function parseThemeManifest(value: unknown): ThemeManifest {
     throw new ThemeManifestError(`unsupported manifest schemaVersion: ${String(schemaVersion)}`);
   }
 
-  const id = assertSafeThemeId(
-    readText(value.id, "id", 64, { required: true }) ?? "",
-  );
+  const id = readId(value.id, "id");
   const name = readText(value.name, "name", 120, { required: true }) ?? "";
   const version = readText(value.version, "version", 32, { required: true }) ?? "";
   if (!parseVersion(version)) {
@@ -188,10 +201,7 @@ export function parseThemeManifest(value: unknown): ThemeManifest {
   if (!Array.isArray(requiresRaw)) throw new ThemeManifestError("requires must be an array");
   const requires: string[] = [];
   for (const [index, item] of requiresRaw.entries()) {
-    const dependency = assertSafeThemeId(
-      readText(item, `requires[${index}]`, 64, { required: true }) ?? "",
-      `requires[${index}]`,
-    );
+    const dependency = readId(item, `requires[${index}]`);
     if (dependency === id) throw new ThemeManifestError("a theme cannot require itself");
     if (requires.includes(dependency)) {
       throw new ThemeManifestError(`requires contains duplicate theme: ${dependency}`);

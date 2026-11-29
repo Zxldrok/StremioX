@@ -1,17 +1,12 @@
 import { randomBytes } from "node:crypto";
-import { copyFile, rename, rm, stat } from "node:fs/promises";
+import { rename, rm } from "node:fs/promises";
 import path from "node:path";
 import {
   atomicWriteJson,
   ensureDirectory,
   fail,
-  hashFile,
-  isDirectory,
-  isFile,
   ok,
   pathExists,
-  readJsonFile,
-  readTextFile,
   type OperationResult,
 } from "@stremiox/core";
 import { checkExtensionCompatibility } from "./compatibility.js";
@@ -22,10 +17,16 @@ import {
   scanExtensionSource,
 } from "./manifest.js";
 import {
+  assertSafePackageDirectory,
+  assertSafePackageFile,
+  copySafeFile,
   getExtensionDirectory,
   getExtensionManifestPath,
   getExtensionStagingDirectory,
   getExtensionsHome,
+  hashSafeFile,
+  readSafeJsonFile,
+  readSafeTextFile,
   readExtensionContext,
 } from "./paths.js";
 import { writeExtensionContext } from "./registry.js";
@@ -33,13 +34,19 @@ import {
   MAX_EXTENSION_JS_BYTES,
   type ExtensionCompatibilityContext,
   type ExtensionInstallResult,
+  type ExtensionIntegrityReport,
   type ExtensionManifest,
   type InstallExtensionOptions,
+  type IntegrityCoverage,
 } from "./types.js";
 
 interface ValidatedFiles {
   files: string[];
   cssBytes: number;
+}
+
+function messageOf(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
 }
 
 async function validateFiles(
@@ -50,27 +57,30 @@ async function validateFiles(
   const files = [manifest.entrypoint, ...manifest.files.css, ...manifest.files.assets];
   let cssBytes = 0;
 
+  try {
+    await assertSafePackageDirectory(root, "extension package");
+  } catch (error) {
+    return { issues: [messageOf(error)] };
+  }
+
   for (const relativePath of files) {
-    const sourcePath = resolveExtensionFile(root, relativePath);
-    if (!(await isFile(sourcePath))) {
-      issues.push(`missing file: ${relativePath}`);
-      continue;
-    }
-    const expected = manifest.integrity[relativePath];
-    if (expected && (await hashFile(sourcePath)) !== expected) {
-      issues.push(`integrity mismatch: ${relativePath}`);
-    }
-    if (relativePath === manifest.entrypoint) {
-      const info = await stat(sourcePath);
-      if (info.size > MAX_EXTENSION_JS_BYTES) {
-        issues.push(`entrypoint exceeds ${MAX_EXTENSION_JS_BYTES} bytes`);
+    try {
+      const safe = await assertSafePackageFile(root, relativePath, relativePath);
+      const expected = manifest.integrity[relativePath];
+      if (expected && (await hashSafeFile(safe.path, relativePath)) !== expected) {
+        issues.push(`integrity mismatch: ${relativePath}`);
       }
-      const source = await readTextFile(sourcePath);
-      issues.push(...scanExtensionSource(source));
-    }
-    if (manifest.files.css.includes(relativePath)) {
-      const info = await stat(sourcePath);
-      cssBytes += info.size;
+      if (relativePath === manifest.entrypoint) {
+        if (safe.size > MAX_EXTENSION_JS_BYTES) {
+          issues.push(`entrypoint exceeds ${MAX_EXTENSION_JS_BYTES} bytes`);
+        }
+        issues.push(...scanExtensionSource(await readSafeTextFile(safe.path, relativePath)));
+      }
+      if (manifest.files.css.includes(relativePath)) {
+        cssBytes += safe.size;
+      }
+    } catch (error) {
+      issues.push(`${relativePath}: ${messageOf(error)}`);
     }
   }
 
@@ -80,20 +90,77 @@ async function validateFiles(
     : { issues };
 }
 
+/** Report which declared files still lack a SHA-256 hash. */
+export function integrityCoverage(manifest: ExtensionManifest): IntegrityCoverage {
+  const files = [manifest.entrypoint, ...manifest.files.css, ...manifest.files.assets];
+  const missingHashes = files.filter((file) => manifest.integrity[file] === undefined);
+  return { files, missingHashes, complete: missingHashes.length === 0 };
+}
+
+/**
+ * Strict verification for callers that require full manifest integrity.
+ * Legacy CLI installs keep `integrity` optional, but Marketplace-style
+ * consumers can call this helper (or verifyInstalledExtensionIntegrity) and
+ * reject packages where `complete` is false.
+ */
+export async function verifyExtensionIntegrity(
+  root: string,
+  manifest: ExtensionManifest,
+): Promise<ExtensionIntegrityReport> {
+  const coverage = integrityCoverage(manifest);
+  const issues: string[] = coverage.missingHashes.map(
+    (file) => `missing integrity hash: ${file}`,
+  );
+  for (const file of coverage.files) {
+    const expected = manifest.integrity[file];
+    if (expected === undefined) continue;
+    try {
+      const safe = await assertSafePackageFile(root, file, file);
+      if ((await hashSafeFile(safe.path, file)) !== expected) {
+        issues.push(`integrity mismatch: ${file}`);
+      }
+    } catch (error) {
+      issues.push(`${file}: ${messageOf(error)}`);
+    }
+  }
+  return {
+    complete: coverage.complete,
+    valid: issues.length === 0,
+    missingHashes: coverage.missingHashes,
+    issues,
+  };
+}
+
+export async function verifyInstalledExtensionIntegrity(
+  id: string,
+  env: NodeJS.ProcessEnv = process.env,
+): Promise<ExtensionIntegrityReport> {
+  let manifest: ExtensionManifest;
+  try {
+    manifest = parseExtensionManifest(
+      await readSafeJsonFile(getExtensionManifestPath(id, env), `${id}/manifest.json`),
+    );
+  } catch (error) {
+    return { complete: false, valid: false, missingHashes: [], issues: [messageOf(error)] };
+  }
+  return verifyExtensionIntegrity(getExtensionDirectory(id, env), manifest);
+}
+
 export async function installExtension(
   options: InstallExtensionOptions,
 ): Promise<OperationResult<ExtensionInstallResult>> {
   const env = options.env ?? process.env;
   const source = path.resolve(options.source);
-  if (!(await isDirectory(source))) {
-    return fail("cancelled", `Extension source is not a directory: ${source}`);
+  try {
+    await assertSafePackageDirectory(source, "Extension source");
+  } catch (error) {
+    return fail("cancelled", messageOf(error));
   }
 
   let manifest: ExtensionManifest;
   try {
-    manifest = parseExtensionManifest(
-      await readJsonFile<unknown>(path.join(source, "manifest.json")),
-    );
+    const manifestPath = await assertSafePackageFile(source, "manifest.json", "manifest.json");
+    manifest = parseExtensionManifest(await readSafeJsonFile(manifestPath.path, "manifest.json"));
   } catch (error) {
     const message = error instanceof ExtensionManifestError || error instanceof Error
       ? error.message
@@ -142,30 +209,40 @@ export async function installExtension(
     for (const relativePath of validation.value.files) {
       const destination = resolveExtensionFile(staging, relativePath);
       await ensureDirectory(path.dirname(destination));
-      await copyFile(resolveExtensionFile(source, relativePath), destination);
+      await copySafeFile(resolveExtensionFile(source, relativePath), destination, relativePath);
       const expected = manifest.integrity[relativePath];
-      if (expected && (await hashFile(destination)) !== expected) {
+      if (expected && (await hashSafeFile(destination, relativePath)) !== expected) {
         throw new Error(`copied file failed integrity verification: ${relativePath}`);
       }
     }
     if (await pathExists(target)) {
       throw new Error(`extension target appeared during install: ${target}`);
     }
+
+    // Context is written *before* the final rename so a failed context write
+    // cannot leave an installed-but-unregistered package behind.
+    if (options.compatibility) {
+      const contextualized = await writeExtensionContext(options.compatibility, env);
+      if (contextualized.status !== "ok") {
+        throw new Error(`compatibility context update failed: ${contextualized.message}`);
+      }
+    }
+
     await ensureDirectory(getExtensionsHome(env));
-    await rename(staging, target);
+    try {
+      await rename(staging, target);
+    } catch (error) {
+      if (options.compatibility && storedContext) {
+        await writeExtensionContext({
+          shellVersion: storedContext.shellVersion,
+          uiBuild: storedContext.uiBuild,
+        }, env).catch(() => undefined);
+      }
+      throw error;
+    }
   } catch (error) {
     await rm(staging, { recursive: true, force: true }).catch(() => undefined);
-    return fail("error", error instanceof Error ? error.message : String(error));
-  }
-
-  if (options.compatibility) {
-    const contextualized = await writeExtensionContext(options.compatibility, env);
-    if (contextualized.status !== "ok") {
-      return fail(
-        "error",
-        `Extension installed at ${target}, but context update failed: ${contextualized.message}`,
-      );
-    }
+    return fail("error", messageOf(error));
   }
 
   return ok(
@@ -187,10 +264,10 @@ export async function verifyInstalledExtensionFiles(
   let manifest: ExtensionManifest;
   try {
     manifest = parseExtensionManifest(
-      await readJsonFile<unknown>(getExtensionManifestPath(id, env)),
+      await readSafeJsonFile(getExtensionManifestPath(id, env), `${id}/manifest.json`),
     );
   } catch (error) {
-    return [error instanceof Error ? error.message : String(error)];
+    return [messageOf(error)];
   }
   return (await validateFiles(root, manifest)).issues;
 }
