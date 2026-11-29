@@ -10,7 +10,11 @@ import {
   STREMIOX_VERSION,
 } from "@stremiox/core";
 import { detectStremioInstallation } from "@stremiox/detector";
-import { getMarketplaceOverview, listSources } from "@stremiox/marketplace";
+import {
+  getMarketplaceOverview,
+  getMarketplaceStoragePaths,
+  listSources,
+} from "@stremiox/marketplace";
 import { readActivePatch } from "@stremiox/patcher";
 import { buildDoctorReport, type DoctorCheck, type DoctorReport } from "./report.js";
 
@@ -263,7 +267,7 @@ export async function collectDoctorReport(
           label: "Signed sources",
           status: "skip",
           detail: "No remote source registered; the local catalog remains usable",
-          facts: { count: 0 },
+          facts: { count: 0, ...getMarketplaceStoragePaths(env) },
         };
       }
       const healthy = sources.every((source) =>
@@ -282,6 +286,7 @@ export async function collectDoctorReport(
         facts: {
           count: sources.length,
           enabled: sources.filter((source) => source.enabled).length,
+          ...getMarketplaceStoragePaths(env),
         },
       };
     },

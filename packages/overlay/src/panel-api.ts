@@ -22,6 +22,7 @@ import {
   describeCatalogEntry,
   getCreatorInfo,
   getMarketplaceOverview,
+  getMarketplaceStoragePaths,
   getPackageDirectory,
   installFromCatalog,
   listSources,
@@ -394,6 +395,7 @@ export function createPanelApi(options: PanelApiOptions): {
       const state = getState();
       return operation(ok({
         sources: sources.status === "ok" ? sources.data : [],
+        storage: getMarketplaceStoragePaths(env),
         context: registry.context,
         overlay: {
           host: state.host,
@@ -416,6 +418,9 @@ export function createPanelApi(options: PanelApiOptions): {
     if (post && pathname === "/stremiox/api/settings/sources/remove") {
       const name = readName(body.name, "name");
       if (name === undefined) return invalid("Invalid source name");
+      if (body.confirmed !== true) {
+        return operation(fail("cancelled", "Source removal requires explicit confirmation"));
+      }
       return operation(await removeSource(name, { env, confirmed: true }));
     }
 

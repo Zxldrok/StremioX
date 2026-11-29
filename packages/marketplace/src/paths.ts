@@ -1,6 +1,6 @@
 import path from "node:path";
 import { getStremioXHome } from "@stremiox/core";
-import type { MarketplaceKind } from "./types.js";
+import type { MarketplaceKind, MarketplaceStoragePaths } from "./types.js";
 
 export function getMarketplaceHome(env: NodeJS.ProcessEnv = process.env): string {
   return path.join(getStremioXHome(env), "marketplace");
@@ -24,6 +24,19 @@ export function getInstalledPath(env: NodeJS.ProcessEnv = process.env): string {
 
 export function getAuditLogPath(env: NodeJS.ProcessEnv = process.env): string {
   return path.join(getMarketplaceHome(env), "audit-log.jsonl");
+}
+
+/** Single source of truth for diagnostics shown by both the CLI and the overlay. */
+export function getMarketplaceStoragePaths(env: NodeJS.ProcessEnv = process.env): MarketplaceStoragePaths {
+  return {
+    home: getStremioXHome(env),
+    marketplace: getMarketplaceHome(env),
+    catalog: getCatalogPath(env),
+    sources: getSourcesPath(env),
+    snapshots: getRemoteSnapshotsPath(env),
+    installed: getInstalledPath(env),
+    audit: getAuditLogPath(env),
+  };
 }
 
 export function getPackagesHome(env: NodeJS.ProcessEnv = process.env): string {

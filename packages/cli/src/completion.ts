@@ -8,7 +8,7 @@ import { STREMIOX_VERSION } from "@stremiox/core";
 const THEME_COMMANDS = ["list", "install", "enable", "disable", "uninstall"];
 const EXTENSION_COMMANDS = [...THEME_COMMANDS];
 const MARKETPLACE_COMMANDS = ["browse", "show", "overview", "install", "update", "remove", "sources", "publish"];
-const SOURCE_COMMANDS = ["list", "audit", "add-default", "add", "remove", "refresh"];
+const SOURCE_COMMANDS = ["list", "paths", "audit", "add-default", "add", "remove", "refresh"];
 const PUBLISH_COMMANDS = ["info", "validate", "template"];
 
 const SUBCOMMANDS: Record<string, string[]> = {
@@ -63,6 +63,7 @@ const FLAGS: Record<string, string[]> = {
   "marketplace.update": ["--check", "--version", "--source", "--confirm", "--shell-version", "--ui-build", "--json"],
   "marketplace.remove": ["--confirm", "--json"],
   "marketplace.sources.list": ["--json"],
+  "marketplace.sources.paths": ["--json"],
   "marketplace.sources.audit": ["--json"],
   "marketplace.sources.add-default": ["--confirm", "--json"],
   "marketplace.sources.add": [

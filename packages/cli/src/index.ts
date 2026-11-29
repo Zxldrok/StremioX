@@ -33,8 +33,10 @@ import {
   auditSources,
   browseCatalog,
   getMarketplaceOverview,
+  getMarketplaceStoragePaths,
   installFromCatalog,
   listSources,
+  loadSnapshots,
   refreshSources,
   removeFromCatalog,
   removeSource,
@@ -51,6 +53,7 @@ import {
   type MarketplaceInstallResult,
   type MarketplaceOverview,
   type MarketplaceRemoveResult,
+  type MarketplaceStoragePaths,
   type MarketplaceShowResult,
   type MarketplaceUpdateResult,
   type SourcesAuditResult,
@@ -149,6 +152,7 @@ Usage:
   stremiox marketplace update <id> [--check] [--version <x.y.z>] [--source <name|local>] --confirm [--shell-version <x.y.z>] [--ui-build <id>] [--json]
   stremiox marketplace remove <id> --confirm [--json]
   stremiox marketplace sources list [--json]
+  stremiox marketplace sources paths [--json]
   stremiox marketplace sources audit [--json]
   stremiox marketplace sources add-default --confirm [--json]
   stremiox marketplace sources add <name> <url> --confirm [--key-id <id> --public-key <pem|@file>] [--public-keys <json|@file>] [--trust <community|verified>] [--min-signatures <n>] [--priority <n>] [--label <text>] [--homepage <url>] [--json]
@@ -309,6 +313,11 @@ interface MarketplaceArgs {
   confirm: boolean;
   force: boolean;
   json: boolean;
+}
+
+interface SourcesPathsResult {
+  paths: MarketplaceStoragePaths;
+  counts: { sources: number; snapshots: number; packages: number };
 }
 
 function printHelp(): void {
@@ -680,6 +689,18 @@ function printSourcesRefresh(result: SourcesRefreshResult): void {
     const digest = outcome.catalogDigest === undefined ? "" : `  digest=${outcome.catalogDigest}`;
     process.stdout.write(`  ${outcome.source}: ${outcome.status} — ${outcome.message}${digest}\n`);
   }
+}
+
+function printSourcesPaths(result: SourcesPathsResult): void {
+  process.stdout.write(`Home: ${result.paths.home}\n`);
+  process.stdout.write(`Sources: ${result.paths.sources}\n`);
+  process.stdout.write(`Snapshots: ${result.paths.snapshots}\n`);
+  process.stdout.write(`Catalog: ${result.paths.catalog}\n`);
+  process.stdout.write(`Installed: ${result.paths.installed}\n`);
+  process.stdout.write(`Audit: ${result.paths.audit}\n`);
+  process.stdout.write(
+    `Counts: sources=${result.counts.sources}  snapshots=${result.counts.snapshots}  packages=${result.counts.packages}\n`,
+  );
 }
 
 function printMarketplaceOverview(overview: MarketplaceOverview): void {
@@ -1984,6 +2005,24 @@ async function handleMarketplace(args: readonly string[]): Promise<number> {
     if (!action) {
       printHelp();
       return 2;
+    }
+    if (action === "paths") {
+      const parsed = parseMarketplaceArgs(sourceArgs, new Set(["--json"]));
+      const paths = getMarketplaceStoragePaths();
+      const [sources, snapshots, packages] = await Promise.all([
+        listSources(),
+        loadSnapshots().catch(() => ({ snapshots: [] })),
+        browseCatalog({ scope: "all" }).catch(() => ({ status: "error", data: [] as MarketplaceEntry[] })),
+      ]);
+      const result = ok<SourcesPathsResult>({
+        paths,
+        counts: {
+          sources: sources.status === "ok" ? sources.data?.length ?? 0 : 0,
+          snapshots: snapshots.snapshots.length,
+          packages: packages.status === "ok" ? packages.data?.length ?? 0 : 0,
+        },
+      }, `Marketplace storage: ${paths.sources}`);
+      return emitOperation(result, parsed.json, printSourcesPaths);
     }
     if (action === "list") {
       const parsed = parseMarketplaceArgs(sourceArgs, new Set(["--json"]));

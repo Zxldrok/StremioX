@@ -143,10 +143,40 @@ test("marketplace sources audit is read-only and works offline", async () => {
   }
 });
 
-test("help advertises doctor, source audit, creator publishing and completion", async () => {
+test("marketplace sources paths reports the isolated state root without secrets", async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "stremiox-paths-cli-"));
+  try {
+    const appdata = path.join(root, "appdata");
+    const result = await runCli(["marketplace", "sources", "paths", "--json"], {
+      APPDATA: appdata,
+      LOCALAPPDATA: path.join(root, "localappdata"),
+    });
+    assert.equal(result.code, 0, result.stderr);
+    const payload = JSON.parse(result.stdout) as {
+      status: string;
+      message: string;
+      data: {
+        paths: Record<string, string>;
+        counts: { sources: number; snapshots: number; packages: number };
+      };
+    };
+    assert.equal(payload.status, "ok");
+    assert.equal(payload.data.paths.sources, path.join(appdata, "StremioX", "marketplace", "catalogs", "sources.json"));
+    assert.equal(payload.data.paths.snapshots, path.join(appdata, "StremioX", "marketplace", "catalogs", "remote-snapshots.json"));
+    assert.equal(payload.data.counts.sources, 0);
+    assert.ok(!/PRIVATE KEY|ghp_|github_pat_/.test(result.stdout));
+  } finally {
+    await rm(root, { recursive: true, force: true, maxRetries: 8, retryDelay: 50 }).catch(
+      () => undefined,
+    );
+  }
+});
+
+test("help advertises doctor, source paths, source audit, creator publishing and completion", async () => {
   const result = await runCli(["--help"]);
   assert.equal(result.code, 0, result.stderr);
   assert.match(result.stdout, /stremiox doctor/);
+  assert.match(result.stdout, /marketplace sources paths/);
   assert.match(result.stdout, /marketplace sources audit/);
   assert.match(result.stdout, /marketplace publish template/);
   assert.match(result.stdout, /stremiox completion powershell/);
@@ -236,7 +266,7 @@ test("completion powershell emits a static, offline completer", async () => {
   assert.equal(result.code, 0, result.stderr);
   assert.match(result.stdout, /Register-ArgumentCompleter -Native -CommandName 'stremiox'/);
   for (const token of [
-    "__root", "completion", "marketplace.sources.audit", "marketplace.publish", "--offline",
+    "__root", "completion", "marketplace.sources.paths", "marketplace.sources.audit", "marketplace.publish", "--offline",
     "managed-launcher", "shortcut-arguments",
   ]) {
     assert.ok(result.stdout.includes(token), `missing completion token: ${token}`);

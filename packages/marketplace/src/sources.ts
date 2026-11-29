@@ -250,6 +250,7 @@ export async function refreshSources(
       snapshotsFile.snapshots.map((snapshot) => [snapshot.source, snapshot]),
     );
     const enabled = sourcesFile.sources.filter((source) => source.enabled);
+    const sourceNamesBefore = sourcesFile.sources.map((source) => source.name).sort();
     const outcomes: SourceRefreshOutcome[] = [];
     let fetched = 0;
     let updated = 0;
@@ -304,6 +305,14 @@ export async function refreshSources(
 
     const write = options.write !== false;
     if (write && updated > 0) {
+      const current = await loadSources(env);
+      const currentNames = current.sources.map((source) => source.name).sort();
+      if (JSON.stringify(currentNames) !== JSON.stringify(sourceNamesBefore)) {
+        return fail(
+          "error",
+          "Source list changed during refresh; no snapshot was written. Review sources and retry.",
+        );
+      }
       const activeNames = new Set(enabled.map((item) => item.name));
       const next: CatalogSnapshotsFile = {
         version: MARKETPLACE_SCHEMA_VERSION,
@@ -312,6 +321,13 @@ export async function refreshSources(
           .sort((left, right) => left.source.localeCompare(right.source)),
       };
       await writeSnapshots(next, env);
+      const after = await loadSources(env);
+      if (JSON.stringify(after.sources.map((source) => source.name).sort()) !== JSON.stringify(sourceNamesBefore)) {
+        return fail(
+          "error",
+          "Source list changed during snapshot write; the source list was not modified by refresh. Review sources and retry.",
+        );
+      }
     }
     if (write && outcomes.length > 0) {
       const accepted = updated > 0 || outcomes.some((outcome) => outcome.status === "unchanged");

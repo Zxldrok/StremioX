@@ -27,6 +27,17 @@ export interface MarketplaceCompatibility {
   serverHash: string | null;
 }
 
+/** Resolved, secret-free marketplace state paths shared by the CLI and overlay. */
+export interface MarketplaceStoragePaths {
+  home: string;
+  marketplace: string;
+  catalog: string;
+  sources: string;
+  snapshots: string;
+  installed: string;
+  audit: string;
+}
+
 export interface MarketplaceDependency {
   id: string;
   kind: MarketplaceKind;

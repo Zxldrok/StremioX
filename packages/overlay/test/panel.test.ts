@@ -8,6 +8,7 @@ import { atomicWriteJson, hashText } from "@stremiox/core";
 import {
   getCatalogPath,
   getMarketplaceHome,
+  getMarketplaceStoragePaths,
   getPackageDirectory,
   listSources,
 } from "@stremiox/marketplace";
@@ -339,6 +340,7 @@ test("serves panel APIs through the token guard and real marketplace operations"
     const settings = await api(base, "settings");
     assert.equal(settings.status, 200, settings.payload.message);
     assert.equal(settings.payload.data.overlay.showBadge, false);
+    assert.deepEqual(settings.payload.data.storage, getMarketplaceStoragePaths(env));
     assert.ok(settings.payload.data.audit.length > 0);
 
     const about = await api(base, "about");
@@ -358,7 +360,12 @@ test("serves panel APIs through the token guard and real marketplace operations"
     assert.equal(sourceList.status, "ok");
     const sourceName = sourceList.data?.[0]?.name;
     assert.ok(sourceName);
-    const removedSource = await post(base, "settings/sources/remove", { name: sourceName });
+    const unconfirmedRemoval = await post(base, "settings/sources/remove", { name: sourceName });
+    assert.equal(unconfirmedRemoval.status, 400);
+    assert.equal(unconfirmedRemoval.payload.status, "cancelled");
+    assert.match(unconfirmedRemoval.payload.message, /explicit confirmation/);
+
+    const removedSource = await post(base, "settings/sources/remove", { name: sourceName, confirmed: true });
     assert.equal(removedSource.status, 200, removedSource.payload.message);
 
     const unknown = await api(base, "does-not-exist");

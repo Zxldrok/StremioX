@@ -1056,6 +1056,16 @@ export function panelJs(token: string | undefined): string {
     var data = payload.data;
     var sourceCards = data.sources.map(function (source) {
       var keys = Object.keys(source.publicKeys || {});
+      var removeArmed = false;
+      var removeButton = button('Supprimer', function () {
+        if (!removeArmed) {
+          removeArmed = true;
+          removeButton.textContent = 'Confirmer la suppression';
+          removeButton.setAttribute('aria-label', 'Confirmer la suppression de ' + source.name);
+          return;
+        }
+        void action('settings/sources/remove', { name: source.name, confirmed: true }, source.name + ' supprim\u00e9e');
+      }, 'danger');
       return el('div', { class: 'sx-card' }, [
         el('h4', { class: 'sx-card-title', text: source.label || source.name }),
         el('div', { class: 'sx-card-meta', text: source.url }),
@@ -1065,9 +1075,7 @@ export function panelJs(token: string | undefined): string {
           badge(keys.length + ' cl\u00e9(s)'),
           badge(source.minSignatures + ' signature(s) requise(s)')
         ]),
-        el('div', { class: 'sx-card-actions' }, [
-          button('Supprimer', function () { void action('settings/sources/remove', { name: source.name }, source.name + ' supprim\u00e9e'); }, 'danger')
-        ])
+        el('div', { class: 'sx-card-actions' }, [removeButton])
       ]);
     });
     var overlay = el('div', { class: 'sx-card' }, [
@@ -1078,6 +1086,15 @@ export function panelJs(token: string | undefined): string {
         el('li', { text: 'Build : ' + data.overlay.uiBuild }),
         el('li', { text: 'Backend actif : ' + (data.overlay.activeBackendPort || 'aucun') }),
         el('li', { text: 'Marqueur discret : ' + (data.overlay.showBadge ? 'oui' : 'non') })
+      ])
+    ]);
+    var storageData = data.storage || {};
+    var storage = el('div', { class: 'sx-card' }, [
+      el('h4', { class: 'sx-card-title', text: 'Stockage du Marketplace' }),
+      el('ul', { class: 'sx-list' }, [
+        el('li', { text: 'Sources : ' + (storageData.sources || 'inconnu') }),
+        el('li', { text: 'Snapshots : ' + (storageData.snapshots || 'inconnu') }),
+        el('li', { text: 'Journal : ' + (storageData.audit || 'inconnu') })
       ])
     ]);
     var audit = data.audit.length
@@ -1093,6 +1110,8 @@ export function panelJs(token: string | undefined): string {
       ]),
       el('div', { style: 'height:14px' }),
       section('Backend', 'Connexion loopback et contexte de compatibilit\u00e9.', [overlay]),
+      el('div', { style: 'height:14px' }),
+      section('Stockage', 'Chemins r\u00e9solus par cette interface ; comparez-les avec \`stremiox marketplace sources paths\`.', [storage]),
       el('div', { style: 'height:14px' }),
       section('Journal d\\'audit', 'Derni\u00e8res d\\'\u00e9cisions d\\'installation, mise \u00e0 jour et suppression.', [audit]),
       el('div', { style: 'height:14px' }),
