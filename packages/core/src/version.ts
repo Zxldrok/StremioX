@@ -1,7 +1,7 @@
 import type { Version } from "./types.js";
 
 /** Single source of truth for the StremioX release version. */
-export const STREMIOX_VERSION = "0.4.1";
+export const STREMIOX_VERSION = "0.4.2";
 
 const VERSION_PATTERN = /^v?(\d+)\.(\d+)\.(\d+)$/;
 
