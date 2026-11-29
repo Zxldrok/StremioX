@@ -147,7 +147,9 @@ export async function resolveSafeBackupTarget(
   env: NodeJS.ProcessEnv = process.env,
   policy: BackupTargetPolicy & ResolveSafeTargetOptions = {},
 ): Promise<string> {
-  if (!isSafeBackupTarget(target, env, policy)) {
+  const canonical = await canonicalPolicy(policy);
+  const candidate = await canonicalPath(target);
+  if (!isSafeBackupTarget(candidate, env, canonical)) {
     throw new Error(`Refusing to back up or restore a forbidden path: ${target}`);
   }
   const absolute = path.resolve(target);
@@ -165,7 +167,7 @@ export async function resolveSafeBackupTarget(
   if (info.nlink > 1) throw new Error(`Refusing hardlink backup target: ${target}`);
 
   const resolved = await realpath(absolute);
-  if (!isSafeBackupTarget(resolved, env, await canonicalPolicy(policy))) {
+  if (!isSafeBackupTarget(resolved, env, canonical)) {
     throw new Error(`Resolved target is outside the allowlist: ${resolved}`);
   }
   return path.resolve(resolved);
