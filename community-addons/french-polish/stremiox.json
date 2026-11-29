@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "kind": "theme",
+  "id": "french-polish",
+  "name": "French Polish",
+  "version": "1.0.0",
+  "author": "StremioX Community",
+  "authorUrl": "https://github.com/Zxldrok",
+  "repository": "https://github.com/Zxldrok/StremioX-Community-Addons",
+  "description": "Ajuste typographie, césure et espacements pour les libellés français plus longs dans le panneau.",
+  "publisher": "StremioX Community",
+  "homepage": "https://github.com/Zxldrok/StremioX-Community-Addons",
+  "license": "MIT",
+  "category": "localization",
+  "features": [
+    "Césure et retour à la ligne améliorés",
+    "Onglets non tronqués",
+    "Interlignage plus confortable"
+  ],
+  "screenshots": [
+    "screenshots/preview.svg"
+  ],
+  "changelog": "Initial release.",
+  "publishedAt": "2026-11-29T00:00:00.000Z",
+  "compatibility": {
+    "stremioShellRange": ">=4.4.0 <=4.5.0",
+    "stremioUiBuild": null,
+    "serverHash": null
+  },
+  "permissions": [],
+  "dependencies": [],
+  "integrity": {
+    "manifest.json": "586ede87a713d0036fede935b4e94df2538786f88956bdf9cd3ec95c10dd1400",
+    "screenshots/preview.svg": "cf2efdc47566dc399f971c8e584fe012fb68218cd02c41279cb6ec7014db7a1c",
+    "theme.css": "3000869e6e829dd9d4727925162ac5edbaa4129690526f1223d9e1b54152a348"
+  }
+}

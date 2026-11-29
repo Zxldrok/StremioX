@@ -1,0 +1,19 @@
+/* Poster Frame Fix — presentation-only StremioX theme. */
+html[data-stremiox-overlay="1"] {
+  --sx-accent: #d8b4fe;
+}
+
+.sx-store-art {
+  aspect-ratio: 2 / 3 !important;
+  height: auto !important;
+}
+
+.sx-store-art img {
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: cover !important;
+}
+
+.sx-store-card:hover {
+  border-color: rgba(216, 180, 254, 0.45) !important;
+}

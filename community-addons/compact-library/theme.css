@@ -1,0 +1,28 @@
+/* Compact Library — presentation-only StremioX theme. */
+html[data-stremiox-overlay="1"] {
+  --sx-accent: #a8b6ff;
+}
+
+#stremiox-panel .sx-content {
+  padding: 12px !important;
+}
+
+.sx-store-grid {
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)) !important;
+  gap: 8px !important;
+}
+
+.sx-store-art {
+  height: 120px !important;
+}
+
+.sx-store-body {
+  padding: 9px !important;
+}
+
+.sx-store-desc {
+  display: -webkit-box !important;
+  -webkit-line-clamp: 2 !important;
+  -webkit-box-orient: vertical !important;
+  overflow: hidden !important;
+}

@@ -1,0 +1,26 @@
+/* French Polish — presentation-only StremioX theme. */
+html[data-stremiox-overlay="1"] {
+  --sx-accent: #f4a7c0;
+}
+
+.sx-title,
+.sx-section-title,
+.sx-store-name {
+  overflow-wrap: anywhere !important;
+}
+
+.sx-store-desc {
+  hyphens: auto !important;
+  overflow-wrap: anywhere !important;
+  line-height: 1.55 !important;
+}
+
+.sx-tab {
+  padding: 7px 12px !important;
+  white-space: nowrap !important;
+}
+
+.sx-store-subtitle,
+.sx-section-note {
+  line-height: 1.55 !important;
+}

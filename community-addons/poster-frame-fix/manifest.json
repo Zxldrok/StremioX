@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "id": "poster-frame-fix",
+  "name": "Poster Frame Fix",
+  "version": "1.0.0",
+  "author": "StremioX Community",
+  "description": "Harmonise le ratio des affiches et rend les états de survol plus lisibles dans les cartes du Marketplace.",
+  "stremioShellRange": ">=4.4.0 <=4.5.0",
+  "stremioUiBuild": null,
+  "files": {
+    "css": [
+      "theme.css"
+    ],
+    "assets": []
+  },
+  "requires": [],
+  "integrity": {
+    "theme.css": "68c900aaf3a968c21c83344ae9b30dc75ce13820d1b9bc94f96373509ce688e2"
+  }
+}

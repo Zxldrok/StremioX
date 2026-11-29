@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "kind": "theme",
+  "id": "a11y-contrast-focus",
+  "name": "Accessibility Contrast & Focus",
+  "version": "1.0.0",
+  "author": "StremioX Community",
+  "authorUrl": "https://github.com/Zxldrok",
+  "repository": "https://github.com/Zxldrok/StremioX-Community-Addons",
+  "description": "Contraste renforcé, focus clavier visible et zones d’action plus grandes pour une navigation plus sûre.",
+  "publisher": "StremioX Community",
+  "homepage": "https://github.com/Zxldrok/StremioX-Community-Addons",
+  "license": "MIT",
+  "category": "accessibility",
+  "features": [
+    "Focus clavier visible",
+    "Textes secondaires plus lisibles",
+    "Cibles tactiles élargies"
+  ],
+  "screenshots": [
+    "screenshots/preview.svg"
+  ],
+  "changelog": "Initial release.",
+  "publishedAt": "2026-11-29T00:00:00.000Z",
+  "compatibility": {
+    "stremioShellRange": ">=4.4.0 <=4.5.0",
+    "stremioUiBuild": null,
+    "serverHash": null
+  },
+  "permissions": [],
+  "dependencies": [],
+  "integrity": {
+    "manifest.json": "e91971abab31f278deae6f58d27f14f6c91bd1a822934e03104dce9b9c39f260",
+    "screenshots/preview.svg": "1ef08d6e0b1fdb11c3db4bc3d091187e025f7e14bac790e9d77461c655fc78cf",
+    "theme.css": "772ffd267ebaf6321d9d79717f2034140155d1b216efee009a8db4b26a7a6c2e"
+  }
+}

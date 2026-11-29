@@ -1,0 +1,20 @@
+/* Panel Accent — Mint — presentation-only StremioX theme. */
+html[data-stremiox-overlay="1"] {
+  --sx-accent: #62d6b1;
+}
+
+#stremiox-launcher {
+  border-color: rgba(98, 214, 177, 0.55) !important;
+  background: linear-gradient(145deg, #123a33, #101a18) !important;
+  color: #d8fff2 !important;
+}
+
+.sx-tab[data-active="true"] {
+  background: rgba(98, 214, 177, 0.18) !important;
+  border-color: rgba(98, 214, 177, 0.45) !important;
+}
+
+.sx-btn.primary {
+  background: linear-gradient(135deg, #2f9e82, #62d6b1) !important;
+  border-color: transparent !important;
+}

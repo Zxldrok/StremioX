@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "id": "offline-notice",
+  "name": "Offline Notice",
+  "version": "1.0.0",
+  "author": "StremioX Community",
+  "description": "Prévient une seule fois lorsque le navigateur est hors ligne et rappelle que le catalogue local reste disponible.",
+  "stremioShellRange": ">=4.4.0 <=4.5.0",
+  "stremioUiBuild": null,
+  "files": {
+    "css": [],
+    "assets": []
+  },
+  "requires": [],
+  "integrity": {
+    "main.js": "986f905244642920e6d4918f652f5c1c343ae956533ec96da263a585bdd3a302"
+  },
+  "permissions": [
+    "notice"
+  ],
+  "entrypoint": "main.js"
+}

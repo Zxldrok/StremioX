@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "kind": "extension",
+  "id": "version-badge",
+  "name": "Version Badge",
+  "version": "1.0.0",
+  "author": "StremioX Community",
+  "authorUrl": "https://github.com/Zxldrok",
+  "repository": "https://github.com/Zxldrok/StremioX-Community-Addons",
+  "description": "Affiche la version StremioX installée dans le badge, utile pour le support et les rapports de bug.",
+  "publisher": "StremioX Community",
+  "homepage": "https://github.com/Zxldrok/StremioX-Community-Addons",
+  "license": "MIT",
+  "category": "utility",
+  "creationType": "widget",
+  "features": [
+    "Version lisible en permanence",
+    "Basée sur getInfo()",
+    "Aucune donnée externe"
+  ],
+  "screenshots": [
+    "screenshots/preview.svg"
+  ],
+  "changelog": "Initial release.",
+  "publishedAt": "2026-11-29T00:00:00.000Z",
+  "compatibility": {
+    "stremioShellRange": ">=4.4.0 <=4.5.0",
+    "stremioUiBuild": null,
+    "serverHash": null
+  },
+  "permissions": [
+    "badge"
+  ],
+  "dependencies": [],
+  "integrity": {
+    "main.js": "97abbba2d88e9a82e659c00237c902cad7b4bfa6dbed9141cc8f558434ee7b2b",
+    "manifest.json": "88c13e701b74c4726e16cff6cb6aa2cabee4908e7814cea50175709d10320ff9",
+    "screenshots/preview.svg": "9d1c8e8c58cf431bdc582432a1c5eca6f03226ca258651dfb859c3938e31c61b"
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "id": "panel-accent-pack",
+  "name": "Panel Accent — Mint",
+  "version": "1.0.0",
+  "author": "StremioX Community",
+  "description": "Applique un accent vert menthe au lanceur, aux onglets et aux actions du panneau StremioX.",
+  "stremioShellRange": ">=4.4.0 <=4.5.0",
+  "stremioUiBuild": null,
+  "files": {
+    "css": [
+      "theme.css"
+    ],
+    "assets": []
+  },
+  "requires": [],
+  "integrity": {
+    "theme.css": "b941c58e5345bc212c45dcc4f76f2c095f32e5fd5c1b7e8e2b492b814283819c"
+  }
+}

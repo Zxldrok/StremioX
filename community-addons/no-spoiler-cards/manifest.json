@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "id": "no-spoiler-cards",
+  "name": "No Spoiler Cards",
+  "version": "1.0.0",
+  "author": "StremioX Community",
+  "description": "Floute les résumés des cartes jusqu’au survol ou au focus clavier, tout en gardant le texte accessible.",
+  "stremioShellRange": ">=4.4.0 <=4.5.0",
+  "stremioUiBuild": null,
+  "files": {
+    "css": [
+      "theme.css"
+    ],
+    "assets": []
+  },
+  "requires": [],
+  "integrity": {
+    "theme.css": "ed12144200eeddaa21257f7da5be78d2da73375fa34f682be0f669621ec32d05"
+  }
+}

@@ -1,0 +1,30 @@
+/* Midnight Pro — presentation-only StremioX theme. */
+html[data-stremiox-overlay="1"] {
+  --sx-accent: #7cc4ff;
+}
+
+body {
+  background-color: #0b0d12 !important;
+  color: #eef2f8 !important;
+}
+
+#topbar,
+.sidebar {
+  background-color: rgba(12, 15, 22, 0.96) !important;
+}
+
+#stremiox-panel,
+.sx-store-card {
+  background: rgba(14, 18, 26, 0.96) !important;
+  border-color: rgba(124, 196, 255, 0.16) !important;
+}
+
+.sx-btn.primary {
+  background: linear-gradient(135deg, #3f7fb8, #74c7ff) !important;
+  border-color: transparent !important;
+}
+
+.sx-tab[data-active="true"] {
+  background: rgba(124, 196, 255, 0.16) !important;
+  border-color: rgba(124, 196, 255, 0.42) !important;
+}

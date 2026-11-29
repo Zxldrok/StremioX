@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "kind": "theme",
+  "id": "poster-frame-fix",
+  "name": "Poster Frame Fix",
+  "version": "1.0.0",
+  "author": "StremioX Community",
+  "authorUrl": "https://github.com/Zxldrok",
+  "repository": "https://github.com/Zxldrok/StremioX-Community-Addons",
+  "description": "Harmonise le ratio des affiches et rend les états de survol plus lisibles dans les cartes du Marketplace.",
+  "publisher": "StremioX Community",
+  "homepage": "https://github.com/Zxldrok/StremioX-Community-Addons",
+  "license": "MIT",
+  "category": "appearance",
+  "features": [
+    "Ratio d’affiche constant",
+    "Images object-fit",
+    "Survol plus visible"
+  ],
+  "screenshots": [
+    "screenshots/preview.svg"
+  ],
+  "changelog": "Initial release.",
+  "publishedAt": "2026-11-29T00:00:00.000Z",
+  "compatibility": {
+    "stremioShellRange": ">=4.4.0 <=4.5.0",
+    "stremioUiBuild": null,
+    "serverHash": null
+  },
+  "permissions": [],
+  "dependencies": [],
+  "integrity": {
+    "manifest.json": "dff4a1b531806bf3f5e2e44b8167c21bfd81d6a08923cca8ad08631429d9f064",
+    "screenshots/preview.svg": "6fa5a0310275d7f6edd5d74e331a9137b52bcd9a46390aeafd9364440c560be2",
+    "theme.css": "68c900aaf3a968c21c83344ae9b30dc75ce13820d1b9bc94f96373509ce688e2"
+  }
+}

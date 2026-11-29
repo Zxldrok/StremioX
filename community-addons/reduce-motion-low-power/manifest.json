@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "id": "reduce-motion-low-power",
+  "name": "Reduce Motion / Low Power",
+  "version": "1.0.0",
+  "author": "StremioX Community",
+  "description": "Réduit animations, flous et effets coûteux pour les machines modestes et les préférences de mouvement.",
+  "stremioShellRange": ">=4.4.0 <=4.5.0",
+  "stremioUiBuild": null,
+  "files": {
+    "css": [
+      "theme.css"
+    ],
+    "assets": []
+  },
+  "requires": [],
+  "integrity": {
+    "main.js": "a7cac8f1c458ac37b3e8873f4a6fbd2b121fc8123b9ebb9d6d069758fa08f22f",
+    "theme.css": "4a09645744def9d0b7c6117c6c314af47ea9c2fe83fb368d7ad463d9c4537401"
+  },
+  "permissions": [
+    "style-css"
+  ],
+  "entrypoint": "main.js"
+}

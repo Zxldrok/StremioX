@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "kind": "theme",
+  "id": "panel-accent-pack",
+  "name": "Panel Accent — Mint",
+  "version": "1.0.0",
+  "author": "StremioX Community",
+  "authorUrl": "https://github.com/Zxldrok",
+  "repository": "https://github.com/Zxldrok/StremioX-Community-Addons",
+  "description": "Applique un accent vert menthe au lanceur, aux onglets et aux actions du panneau StremioX.",
+  "publisher": "StremioX Community",
+  "homepage": "https://github.com/Zxldrok/StremioX-Community-Addons",
+  "license": "MIT",
+  "category": "appearance",
+  "features": [
+    "Accent cohérent du panneau",
+    "Lanceur recoloré",
+    "CSS uniquement"
+  ],
+  "screenshots": [
+    "screenshots/preview.svg"
+  ],
+  "changelog": "Initial release.",
+  "publishedAt": "2026-11-29T00:00:00.000Z",
+  "compatibility": {
+    "stremioShellRange": ">=4.4.0 <=4.5.0",
+    "stremioUiBuild": null,
+    "serverHash": null
+  },
+  "permissions": [],
+  "dependencies": [],
+  "integrity": {
+    "manifest.json": "cf4be22b88dae0f0331ed45ec6d3a487486c179d9aa68f3c3d9d1c376b0b640e",
+    "screenshots/preview.svg": "1fd2a82b52886df8197aa3cec797dbb0a1153ceacb408bc8d313836561fe662d",
+    "theme.css": "b941c58e5345bc212c45dcc4f76f2c095f32e5fd5c1b7e8e2b492b814283819c"
+  }
+}

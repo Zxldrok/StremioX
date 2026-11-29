@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "id": "version-badge",
+  "name": "Version Badge",
+  "version": "1.0.0",
+  "author": "StremioX Community",
+  "description": "Affiche la version StremioX installée dans le badge, utile pour le support et les rapports de bug.",
+  "stremioShellRange": ">=4.4.0 <=4.5.0",
+  "stremioUiBuild": null,
+  "files": {
+    "css": [],
+    "assets": []
+  },
+  "requires": [],
+  "integrity": {
+    "main.js": "97abbba2d88e9a82e659c00237c902cad7b4bfa6dbed9141cc8f558434ee7b2b"
+  },
+  "permissions": [
+    "badge"
+  ],
+  "entrypoint": "main.js"
+}

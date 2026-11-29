@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "id": "a11y-contrast-focus",
+  "name": "Accessibility Contrast & Focus",
+  "version": "1.0.0",
+  "author": "StremioX Community",
+  "description": "Contraste renforcé, focus clavier visible et zones d’action plus grandes pour une navigation plus sûre.",
+  "stremioShellRange": ">=4.4.0 <=4.5.0",
+  "stremioUiBuild": null,
+  "files": {
+    "css": [
+      "theme.css"
+    ],
+    "assets": []
+  },
+  "requires": [],
+  "integrity": {
+    "theme.css": "772ffd267ebaf6321d9d79717f2034140155d1b216efee009a8db4b26a7a6c2e"
+  }
+}

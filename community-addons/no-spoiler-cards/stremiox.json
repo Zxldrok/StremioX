@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "kind": "theme",
+  "id": "no-spoiler-cards",
+  "name": "No Spoiler Cards",
+  "version": "1.0.0",
+  "author": "StremioX Community",
+  "authorUrl": "https://github.com/Zxldrok",
+  "repository": "https://github.com/Zxldrok/StremioX-Community-Addons",
+  "description": "Floute les résumés des cartes jusqu’au survol ou au focus clavier, tout en gardant le texte accessible.",
+  "publisher": "StremioX Community",
+  "homepage": "https://github.com/Zxldrok/StremioX-Community-Addons",
+  "license": "MIT",
+  "category": "privacy",
+  "features": [
+    "Résumés masqués par défaut",
+    "Révélation au survol et au focus",
+    "Texte conservé dans le DOM"
+  ],
+  "screenshots": [
+    "screenshots/preview.svg"
+  ],
+  "changelog": "Initial release.",
+  "publishedAt": "2026-11-29T00:00:00.000Z",
+  "compatibility": {
+    "stremioShellRange": ">=4.4.0 <=4.5.0",
+    "stremioUiBuild": null,
+    "serverHash": null
+  },
+  "permissions": [],
+  "dependencies": [],
+  "integrity": {
+    "manifest.json": "34d34869cd1cb9ab7574eb068c96c753ccd6bc32356632c90ed3f9e077c171a8",
+    "screenshots/preview.svg": "80d02d7c62fa2a79e6df62d664a1d9f593f9cae6f4fc5ceecad3041c65c9f10b",
+    "theme.css": "ed12144200eeddaa21257f7da5be78d2da73375fa34f682be0f669621ec32d05"
+  }
+}

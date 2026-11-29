@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "id": "sx-midnight-pro",
+  "name": "Midnight Pro",
+  "version": "1.0.0",
+  "author": "StremioX Community",
+  "description": "Sombre et professionnel : contraste net, espacement maîtrisé et hiérarchie visuelle plus lisible.",
+  "stremioShellRange": ">=4.4.0 <=4.5.0",
+  "stremioUiBuild": null,
+  "files": {
+    "css": [
+      "theme.css"
+    ],
+    "assets": []
+  },
+  "requires": [],
+  "integrity": {
+    "theme.css": "ec324f40a520f74d43563e0c0fb9a5736c37bdda011e2c2ee9418cbacc66ec29"
+  }
+}

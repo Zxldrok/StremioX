@@ -1,0 +1,41 @@
+{
+  "schemaVersion": 1,
+  "kind": "extension",
+  "id": "reduce-motion-low-power",
+  "name": "Reduce Motion / Low Power",
+  "version": "1.0.0",
+  "author": "StremioX Community",
+  "authorUrl": "https://github.com/Zxldrok",
+  "repository": "https://github.com/Zxldrok/StremioX-Community-Addons",
+  "description": "Réduit animations, flous et effets coûteux pour les machines modestes et les préférences de mouvement.",
+  "publisher": "StremioX Community",
+  "homepage": "https://github.com/Zxldrok/StremioX-Community-Addons",
+  "license": "MIT",
+  "category": "performance",
+  "creationType": "widget",
+  "features": [
+    "Animations neutralisées",
+    "Flou du panneau désactivé",
+    "Aucune permission réseau"
+  ],
+  "screenshots": [
+    "screenshots/preview.svg"
+  ],
+  "changelog": "Initial release.",
+  "publishedAt": "2026-11-29T00:00:00.000Z",
+  "compatibility": {
+    "stremioShellRange": ">=4.4.0 <=4.5.0",
+    "stremioUiBuild": null,
+    "serverHash": null
+  },
+  "permissions": [
+    "style-css"
+  ],
+  "dependencies": [],
+  "integrity": {
+    "main.js": "a7cac8f1c458ac37b3e8873f4a6fbd2b121fc8123b9ebb9d6d069758fa08f22f",
+    "manifest.json": "b15604c4261dfe9d43a940189d2107a00d3361b4ab7ef27abba2fbec3936fca0",
+    "screenshots/preview.svg": "15ee3c8d7b42936279adb1d03ddc9e0a7fe6f1af4f47e2d7a667f0b30c8e0135",
+    "theme.css": "4a09645744def9d0b7c6117c6c314af47ea9c2fe83fb368d7ad463d9c4537401"
+  }
+}

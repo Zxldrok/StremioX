@@ -1,0 +1,36 @@
+/* Accessibility Contrast & Focus — presentation-only StremioX theme. */
+html[data-stremiox-overlay="1"] {
+  --sx-accent: #ffd166;
+}
+
+body,
+#stremiox-panel {
+  color: #ffffff !important;
+}
+
+.sx-subtitle,
+.sx-store-subtitle,
+.sx-section-note,
+.sx-store-author,
+.sx-store-score {
+  color: #d7d3e2 !important;
+}
+
+button:focus-visible,
+a:focus-visible,
+[tabindex]:focus-visible {
+  outline: 3px solid #ffd166 !important;
+  outline-offset: 2px !important;
+}
+
+.sx-btn,
+.sx-tab {
+  min-height: 40px !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-stremiox-overlay="1"] * {
+    scroll-behavior: auto !important;
+    transition-duration: 0.001ms !important;
+  }
+}

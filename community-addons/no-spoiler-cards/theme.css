@@ -1,0 +1,20 @@
+/* No Spoiler Cards — presentation-only StremioX theme. */
+html[data-stremiox-overlay="1"] {
+  --sx-accent: #f0b429;
+}
+
+.sx-store-desc {
+  filter: blur(5px) !important;
+  transition: filter 140ms ease !important;
+}
+
+.sx-store-card:hover .sx-store-desc,
+.sx-store-card:focus-within .sx-store-desc {
+  filter: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sx-store-desc {
+    transition: none !important;
+  }
+}

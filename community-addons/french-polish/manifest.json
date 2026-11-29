@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "id": "french-polish",
+  "name": "French Polish",
+  "version": "1.0.0",
+  "author": "StremioX Community",
+  "description": "Ajuste typographie, césure et espacements pour les libellés français plus longs dans le panneau.",
+  "stremioShellRange": ">=4.4.0 <=4.5.0",
+  "stremioUiBuild": null,
+  "files": {
+    "css": [
+      "theme.css"
+    ],
+    "assets": []
+  },
+  "requires": [],
+  "integrity": {
+    "theme.css": "3000869e6e829dd9d4727925162ac5edbaa4129690526f1223d9e1b54152a348"
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "id": "local-clock-badge",
+  "name": "Local Clock Badge",
+  "version": "1.0.0",
+  "author": "StremioX Community",
+  "description": "Affiche l’heure locale HH:mm dans le badge StremioX, sans réseau ni lecture de données utilisateur.",
+  "stremioShellRange": ">=4.4.0 <=4.5.0",
+  "stremioUiBuild": null,
+  "files": {
+    "css": [],
+    "assets": []
+  },
+  "requires": [],
+  "integrity": {
+    "main.js": "13835d0bbe59034182613ef537d41df05f6675cff37217271575601b6aefe88e"
+  },
+  "permissions": [
+    "badge"
+  ],
+  "entrypoint": "main.js"
+}

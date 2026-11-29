@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "kind": "theme",
+  "id": "compact-library",
+  "name": "Compact Library",
+  "version": "1.0.0",
+  "author": "StremioX Community",
+  "authorUrl": "https://github.com/Zxldrok",
+  "repository": "https://github.com/Zxldrok/StremioX-Community-Addons",
+  "description": "Densifie les cartes du Marketplace pour afficher plus de créations sans changer les données affichées.",
+  "publisher": "StremioX Community",
+  "homepage": "https://github.com/Zxldrok/StremioX-Community-Addons",
+  "license": "MIT",
+  "category": "layout",
+  "features": [
+    "Grille plus dense",
+    "Cartes compactes",
+    "Résumés limités à deux lignes"
+  ],
+  "screenshots": [
+    "screenshots/preview.svg"
+  ],
+  "changelog": "Initial release.",
+  "publishedAt": "2026-11-29T00:00:00.000Z",
+  "compatibility": {
+    "stremioShellRange": ">=4.4.0 <=4.5.0",
+    "stremioUiBuild": null,
+    "serverHash": null
+  },
+  "permissions": [],
+  "dependencies": [],
+  "integrity": {
+    "manifest.json": "939a28faed6354409e2d49938ac781e970c4fa6d102b9ff0f2307249fd7ec392",
+    "screenshots/preview.svg": "a1e9a64e6d6590387e640566d8972210810ee04a1bf95b9b42df1f11e8939a0d",
+    "theme.css": "cf26e8b80a06c521eba3dd59ab4785c65b3edc0a8275d850783b0e06ffbeb0da"
+  }
+}

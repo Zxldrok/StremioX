@@ -1,0 +1,17 @@
+/* Reduce Motion / Low Power — injected by the style-css permission. */
+html[data-stremiox-overlay="1"] *,
+html[data-stremiox-overlay="1"] *::before,
+html[data-stremiox-overlay="1"] *::after {
+  animation-duration: 0.001ms !important;
+  transition-duration: 0.001ms !important;
+  scroll-behavior: auto !important;
+}
+
+#stremiox-panel {
+  backdrop-filter: none !important;
+  box-shadow: none !important;
+}
+
+.sx-store-card:hover {
+  transform: none !important;
+}

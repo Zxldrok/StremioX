@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "kind": "extension",
+  "id": "offline-notice",
+  "name": "Offline Notice",
+  "version": "1.0.0",
+  "author": "StremioX Community",
+  "authorUrl": "https://github.com/Zxldrok",
+  "repository": "https://github.com/Zxldrok/StremioX-Community-Addons",
+  "description": "Prévient une seule fois lorsque le navigateur est hors ligne et rappelle que le catalogue local reste disponible.",
+  "publisher": "StremioX Community",
+  "homepage": "https://github.com/Zxldrok/StremioX-Community-Addons",
+  "license": "MIT",
+  "category": "utility",
+  "creationType": "widget",
+  "features": [
+    "Détection locale best-effort",
+    "Notice unique",
+    "Aucune requête réseau"
+  ],
+  "screenshots": [
+    "screenshots/preview.svg"
+  ],
+  "changelog": "Initial release.",
+  "publishedAt": "2026-11-29T00:00:00.000Z",
+  "compatibility": {
+    "stremioShellRange": ">=4.4.0 <=4.5.0",
+    "stremioUiBuild": null,
+    "serverHash": null
+  },
+  "permissions": [
+    "notice"
+  ],
+  "dependencies": [],
+  "integrity": {
+    "main.js": "986f905244642920e6d4918f652f5c1c343ae956533ec96da263a585bdd3a302",
+    "manifest.json": "e7637bb613bd30b434b6c54e15394aae560479d5c74a8b93a60ba2c6da5688d9",
+    "screenshots/preview.svg": "a178844f7d9eeba68fa58d52cc4b5f5d03c5b8dee8f6a0230d30ace8d968b4e7"
+  }
+}

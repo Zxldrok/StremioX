@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "kind": "extension",
+  "id": "shortcut-hint",
+  "name": "Shortcut Hint",
+  "version": "1.0.0",
+  "author": "StremioX Community",
+  "authorUrl": "https://github.com/Zxldrok",
+  "repository": "https://github.com/Zxldrok/StremioX-Community-Addons",
+  "description": "Rappelle brièvement que Ctrl+Shift+S ouvre le panneau StremioX, sans modifier la WebUI officielle.",
+  "publisher": "StremioX Community",
+  "homepage": "https://github.com/Zxldrok/StremioX-Community-Addons",
+  "license": "MIT",
+  "category": "utility",
+  "creationType": "widget",
+  "features": [
+    "Onboarding discret",
+    "Notice de 5 secondes",
+    "Permission notice uniquement"
+  ],
+  "screenshots": [
+    "screenshots/preview.svg"
+  ],
+  "changelog": "Initial release.",
+  "publishedAt": "2026-11-29T00:00:00.000Z",
+  "compatibility": {
+    "stremioShellRange": ">=4.4.0 <=4.5.0",
+    "stremioUiBuild": null,
+    "serverHash": null
+  },
+  "permissions": [
+    "notice"
+  ],
+  "dependencies": [],
+  "integrity": {
+    "main.js": "c210eafc31e847026cede9e4a5a100c4f3877a09064446719a360276c14739c6",
+    "manifest.json": "05d7e7c37c5bfcaefe7ef8b0f421499fddd027508d5ac15329664650cf11f6bb",
+    "screenshots/preview.svg": "c7f414519b03610641f0183cebad7d21cec61262d0ae1858d48791d5fb593b34"
+  }
+}

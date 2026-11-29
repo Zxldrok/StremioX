@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "kind": "extension",
+  "id": "local-clock-badge",
+  "name": "Local Clock Badge",
+  "version": "1.0.0",
+  "author": "StremioX Community",
+  "authorUrl": "https://github.com/Zxldrok",
+  "repository": "https://github.com/Zxldrok/StremioX-Community-Addons",
+  "description": "Affiche l’heure locale HH:mm dans le badge StremioX, sans réseau ni lecture de données utilisateur.",
+  "publisher": "StremioX Community",
+  "homepage": "https://github.com/Zxldrok/StremioX-Community-Addons",
+  "license": "MIT",
+  "category": "utility",
+  "creationType": "widget",
+  "features": [
+    "Horloge locale",
+    "Mise à jour toutes les 30 secondes",
+    "Permission badge uniquement"
+  ],
+  "screenshots": [
+    "screenshots/preview.svg"
+  ],
+  "changelog": "Initial release.",
+  "publishedAt": "2026-11-29T00:00:00.000Z",
+  "compatibility": {
+    "stremioShellRange": ">=4.4.0 <=4.5.0",
+    "stremioUiBuild": null,
+    "serverHash": null
+  },
+  "permissions": [
+    "badge"
+  ],
+  "dependencies": [],
+  "integrity": {
+    "main.js": "13835d0bbe59034182613ef537d41df05f6675cff37217271575601b6aefe88e",
+    "manifest.json": "dc88911fdc9d6683f843bf6e944c8af51e9fd458fba9899fa3d2cc2f6d65c1db",
+    "screenshots/preview.svg": "037ccc90f0306c008ece219a9d351639341e11c533428faf40380d3c0e0a6425"
+  }
+}

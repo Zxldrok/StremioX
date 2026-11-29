@@ -6,3 +6,7 @@ marketplace/community/** -text
 # Disable conversion so Windows checkouts keep the validated LF hashes.
 templates/stremiox-addon-template/** -text
 templates/stremiox-marketplace/catalog/catalog.json -text
+
+# Community addon projects embed SHA-256 hashes of their exact bytes.
+community-addons/** -text
+.gitattributes -text

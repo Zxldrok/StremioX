@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "id": "compact-library",
+  "name": "Compact Library",
+  "version": "1.0.0",
+  "author": "StremioX Community",
+  "description": "Densifie les cartes du Marketplace pour afficher plus de créations sans changer les données affichées.",
+  "stremioShellRange": ">=4.4.0 <=4.5.0",
+  "stremioUiBuild": null,
+  "files": {
+    "css": [
+      "theme.css"
+    ],
+    "assets": []
+  },
+  "requires": [],
+  "integrity": {
+    "theme.css": "cf26e8b80a06c521eba3dd59ab4785c65b3edc0a8275d850783b0e06ffbeb0da"
+  }
+}
