@@ -20,7 +20,7 @@ Rappelle brièvement que Ctrl+Shift+S ouvre le panneau StremioX, sans modifier l
 ## Validate the pinned package
 
 ```powershell
-pnpm cli marketplace publish validate .\community-addons\shortcut-hint --raw-base https://raw.githubusercontent.com/Zxldrok/StremioX/main/community-addons/shortcut-hint
+pnpm cli marketplace publish validate .\community-addons\shortcut-hint --raw-base https://raw.githubusercontent.com/Zxldrok/StremioX/3a0da036f2bdb08c61115bf50279dba414e34597/community-addons/shortcut-hint
 ```
 
 A maintainer re-signs the catalog after any hashed file changes.

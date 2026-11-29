@@ -20,7 +20,7 @@ Densifie les cartes du Marketplace pour afficher plus de créations sans changer
 ## Validate the pinned package
 
 ```powershell
-pnpm cli marketplace publish validate .\community-addons\compact-library --raw-base https://raw.githubusercontent.com/Zxldrok/StremioX/main/community-addons/compact-library
+pnpm cli marketplace publish validate .\community-addons\compact-library --raw-base https://raw.githubusercontent.com/Zxldrok/StremioX/3a0da036f2bdb08c61115bf50279dba414e34597/community-addons/compact-library
 ```
 
 A maintainer re-signs the catalog after any hashed file changes.

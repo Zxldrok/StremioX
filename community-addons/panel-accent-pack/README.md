@@ -20,7 +20,7 @@ Applique un accent vert menthe au lanceur, aux onglets et aux actions du panneau
 ## Validate the pinned package
 
 ```powershell
-pnpm cli marketplace publish validate .\community-addons\panel-accent-pack --raw-base https://raw.githubusercontent.com/Zxldrok/StremioX/main/community-addons/panel-accent-pack
+pnpm cli marketplace publish validate .\community-addons\panel-accent-pack --raw-base https://raw.githubusercontent.com/Zxldrok/StremioX/3a0da036f2bdb08c61115bf50279dba414e34597/community-addons/panel-accent-pack
 ```
 
 A maintainer re-signs the catalog after any hashed file changes.

@@ -20,7 +20,7 @@ Prévient une seule fois lorsque le navigateur est hors ligne et rappelle que le
 ## Validate the pinned package
 
 ```powershell
-pnpm cli marketplace publish validate .\community-addons\offline-notice --raw-base https://raw.githubusercontent.com/Zxldrok/StremioX/main/community-addons/offline-notice
+pnpm cli marketplace publish validate .\community-addons\offline-notice --raw-base https://raw.githubusercontent.com/Zxldrok/StremioX/3a0da036f2bdb08c61115bf50279dba414e34597/community-addons/offline-notice
 ```
 
 A maintainer re-signs the catalog after any hashed file changes.

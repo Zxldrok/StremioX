@@ -20,7 +20,7 @@ Harmonise le ratio des affiches et rend les états de survol plus lisibles dans 
 ## Validate the pinned package
 
 ```powershell
-pnpm cli marketplace publish validate .\community-addons\poster-frame-fix --raw-base https://raw.githubusercontent.com/Zxldrok/StremioX/main/community-addons/poster-frame-fix
+pnpm cli marketplace publish validate .\community-addons\poster-frame-fix --raw-base https://raw.githubusercontent.com/Zxldrok/StremioX/3a0da036f2bdb08c61115bf50279dba414e34597/community-addons/poster-frame-fix
 ```
 
 A maintainer re-signs the catalog after any hashed file changes.

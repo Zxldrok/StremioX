@@ -20,7 +20,7 @@ Ajuste typographie, césure et espacements pour les libellés français plus lon
 ## Validate the pinned package
 
 ```powershell
-pnpm cli marketplace publish validate .\community-addons\french-polish --raw-base https://raw.githubusercontent.com/Zxldrok/StremioX/main/community-addons/french-polish
+pnpm cli marketplace publish validate .\community-addons\french-polish --raw-base https://raw.githubusercontent.com/Zxldrok/StremioX/3a0da036f2bdb08c61115bf50279dba414e34597/community-addons/french-polish
 ```
 
 A maintainer re-signs the catalog after any hashed file changes.

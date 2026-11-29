@@ -20,7 +20,7 @@ Affiche la version StremioX installée dans le badge, utile pour le support et l
 ## Validate the pinned package
 
 ```powershell
-pnpm cli marketplace publish validate .\community-addons\version-badge --raw-base https://raw.githubusercontent.com/Zxldrok/StremioX/main/community-addons/version-badge
+pnpm cli marketplace publish validate .\community-addons\version-badge --raw-base https://raw.githubusercontent.com/Zxldrok/StremioX/3a0da036f2bdb08c61115bf50279dba414e34597/community-addons/version-badge
 ```
 
 A maintainer re-signs the catalog after any hashed file changes.

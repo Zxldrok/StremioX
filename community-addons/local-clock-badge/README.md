@@ -20,7 +20,7 @@ Affiche l’heure locale HH:mm dans le badge StremioX, sans réseau ni lecture d
 ## Validate the pinned package
 
 ```powershell
-pnpm cli marketplace publish validate .\community-addons\local-clock-badge --raw-base https://raw.githubusercontent.com/Zxldrok/StremioX/main/community-addons/local-clock-badge
+pnpm cli marketplace publish validate .\community-addons\local-clock-badge --raw-base https://raw.githubusercontent.com/Zxldrok/StremioX/3a0da036f2bdb08c61115bf50279dba414e34597/community-addons/local-clock-badge
 ```
 
 A maintainer re-signs the catalog after any hashed file changes.

@@ -20,7 +20,7 @@ Réduit animations, flous et effets coûteux pour les machines modestes et les p
 ## Validate the pinned package
 
 ```powershell
-pnpm cli marketplace publish validate .\community-addons\reduce-motion-low-power --raw-base https://raw.githubusercontent.com/Zxldrok/StremioX/main/community-addons/reduce-motion-low-power
+pnpm cli marketplace publish validate .\community-addons\reduce-motion-low-power --raw-base https://raw.githubusercontent.com/Zxldrok/StremioX/3a0da036f2bdb08c61115bf50279dba414e34597/community-addons/reduce-motion-low-power
 ```
 
 A maintainer re-signs the catalog after any hashed file changes.

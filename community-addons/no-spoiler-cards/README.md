@@ -20,7 +20,7 @@ Floute les résumés des cartes jusqu’au survol ou au focus clavier, tout en g
 ## Validate the pinned package
 
 ```powershell
-pnpm cli marketplace publish validate .\community-addons\no-spoiler-cards --raw-base https://raw.githubusercontent.com/Zxldrok/StremioX/main/community-addons/no-spoiler-cards
+pnpm cli marketplace publish validate .\community-addons\no-spoiler-cards --raw-base https://raw.githubusercontent.com/Zxldrok/StremioX/3a0da036f2bdb08c61115bf50279dba414e34597/community-addons/no-spoiler-cards
 ```
 
 A maintainer re-signs the catalog after any hashed file changes.

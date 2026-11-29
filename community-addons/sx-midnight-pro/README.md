@@ -20,7 +20,7 @@ Sombre et professionnel : contraste net, espacement maîtrisé et hiérarchie vi
 ## Validate the pinned package
 
 ```powershell
-pnpm cli marketplace publish validate .\community-addons\sx-midnight-pro --raw-base https://raw.githubusercontent.com/Zxldrok/StremioX/main/community-addons/sx-midnight-pro
+pnpm cli marketplace publish validate .\community-addons\sx-midnight-pro --raw-base https://raw.githubusercontent.com/Zxldrok/StremioX/3a0da036f2bdb08c61115bf50279dba414e34597/community-addons/sx-midnight-pro
 ```
 
 A maintainer re-signs the catalog after any hashed file changes.

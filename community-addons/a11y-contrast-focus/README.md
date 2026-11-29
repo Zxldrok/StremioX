@@ -20,7 +20,7 @@ Contraste renforcé, focus clavier visible et zones d’action plus grandes pour
 ## Validate the pinned package
 
 ```powershell
-pnpm cli marketplace publish validate .\community-addons\a11y-contrast-focus --raw-base https://raw.githubusercontent.com/Zxldrok/StremioX/main/community-addons/a11y-contrast-focus
+pnpm cli marketplace publish validate .\community-addons\a11y-contrast-focus --raw-base https://raw.githubusercontent.com/Zxldrok/StremioX/3a0da036f2bdb08c61115bf50279dba414e34597/community-addons/a11y-contrast-focus
 ```
 
 A maintainer re-signs the catalog after any hashed file changes.
