@@ -1,7 +1,12 @@
 import path from "node:path";
 import { getLocalAppDataDirectory, hashFile, hashText, isFile, parseVersion, versionToString } from "@stremiox/core";
 import { defaultCommandRunner } from "./command.js";
-import { candidateRootsFromRegistry, queryRegistryEntries } from "./registry.js";
+import {
+  candidateRootsFromRegistry,
+  installRootFromUninstallString,
+  isStremioRegistryEntry,
+  queryRegistryEntries,
+} from "./registry.js";
 import { defaultShortcutPaths, queryShortcut } from "./shortcut.js";
 import type {
   CommandRunner,
@@ -9,7 +14,7 @@ import type {
   DetectionResult,
   StremioInstallation,
 } from "./types.js";
-import { queryVersionInfo } from "./versioninfo.js";
+import { queryVersionInfo, type VersionInfo } from "./versioninfo.js";
 import {
   dedupeRoots,
   installationPathsFromRoot,
@@ -30,6 +35,7 @@ interface RootCandidate {
   root: string;
   sources: string[];
   priority: number;
+  identityValidated: boolean;
 }
 
 function defaultKnownRoots(env: NodeJS.ProcessEnv): string[] {
@@ -53,6 +59,16 @@ function chooseConfidence(sources: readonly string[]): DetectionConfidence {
   return "path-validated";
 }
 
+function hasStremioProductIdentity(info: VersionInfo | undefined): boolean {
+  if (!info) return false;
+  const identity = `${info.productName ?? ""} ${info.fileDescription ?? ""}`.toLowerCase();
+  const publisher = (info.companyName ?? "").toLowerCase();
+  return (
+    identity.includes("stremio") &&
+    (publisher.includes("stremio") || publisher.includes("smart code"))
+  );
+}
+
 function preferredVersion(infoVersion: string | undefined, registryVersion: string | undefined): string | null {
   const candidates = [infoVersion, registryVersion];
   for (const candidate of candidates) {
@@ -72,7 +88,12 @@ export async function detectStremioInstallation(
   const warnings: string[] = [];
   const candidates: RootCandidate[] = [];
 
-  function addRoot(root: string | undefined, source: string, priority: number): void {
+  function addRoot(
+    root: string | undefined,
+    source: string,
+    priority: number,
+    identityValidated = false,
+  ): void {
     if (!root || root.length === 0) return;
     const normalized = path.win32.resolve(root).toLowerCase();
     const existing = candidates.find(
@@ -81,18 +102,24 @@ export async function detectStremioInstallation(
     if (existing) {
       if (!existing.sources.includes(source)) existing.sources.push(source);
       existing.priority = Math.max(existing.priority, priority);
+      existing.identityValidated ||= identityValidated;
       return;
     }
-    candidates.push({ root, sources: [source], priority });
+    candidates.push({ root, sources: [source], priority, identityValidated });
   }
 
   let registryError: string | undefined;
   try {
     const entries = await queryRegistryEntries(runner);
     for (const entry of entries) {
-      const root = entry.installLocation ?? undefined;
-      addRoot(root, `registry:${entry.keyPath}`, 30);
+      const validated = isStremioRegistryEntry(entry);
+      addRoot(entry.installLocation, `registry:${entry.keyPath}`, 30, validated);
+      const uninstallRoot = entry.uninstallString
+        ? installRootFromUninstallString(entry.uninstallString)
+        : undefined;
+      addRoot(uninstallRoot, `registry:${entry.keyPath}:uninstall`, 30, validated);
     }
+    // Kept for compatibility with callers that rely on the aggregate helper.
     for (const root of candidateRootsFromRegistry(entries)) {
       addRoot(root, "registry:uninstall-string", 30);
     }
@@ -108,12 +135,21 @@ export async function detectStremioInstallation(
   const shortcutPaths = options.shortcutPaths ?? defaultShortcutPaths(env);
   for (const shortcutPath of shortcutPaths) {
     if (!(await fileExists(shortcutPath))) continue;
-    const shortcut = await queryShortcut(shortcutPath, runner);
-    if (shortcut.targetPath) {
-      addRoot(
-        installationRootFromExecutable(shortcut.targetPath),
-        `shortcut:${shortcutPath}`,
-        20,
+    try {
+      const shortcut = await queryShortcut(shortcutPath, runner);
+      if (shortcut.targetPath) {
+        addRoot(
+          installationRootFromExecutable(shortcut.targetPath),
+          `shortcut:${shortcutPath}`,
+          20,
+          path.win32.basename(shortcut.targetPath).toLowerCase() === "stremio.exe",
+        );
+      }
+    } catch (error) {
+      warnings.push(
+        `Could not read shortcut ${shortcutPath}: ${
+          error instanceof Error ? error.message : String(error)
+        }`,
       );
     }
   }
@@ -128,6 +164,12 @@ export async function detectStremioInstallation(
     const versionInfo = await queryVersionInfo(validation.executablePath, runner);
     const registryVersion = versionInfo?.productVersion;
     const version = preferredVersion(versionInfo?.fileVersion, registryVersion);
+    const identityValid = candidate.identityValidated && hasStremioProductIdentity(versionInfo);
+    if (!identityValid) {
+      warnings.push(
+        "Installation identity was not confirmed by product name and publisher metadata; confidence lowered",
+      );
+    }
     const installation: StremioInstallation = {
       ...installationPathsFromRoot(candidate.root),
       installationId: await hashText(candidate.root.toLowerCase()),
@@ -135,7 +177,7 @@ export async function detectStremioInstallation(
       displayName: versionInfo?.productName ?? null,
       publisher: versionInfo?.companyName ?? null,
       sources: candidate.sources,
-      confidence: chooseConfidence(candidate.sources),
+      confidence: identityValid ? chooseConfidence(candidate.sources) : "partial",
     };
     if (versionInfo) installation.versionInfo = versionInfo;
 

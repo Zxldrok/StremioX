@@ -11,8 +11,8 @@ import {
   ok,
   type OperationResult,
 } from "@stremiox/core";
-import { mutationBlockReason } from "./guard.js";
-import { restoreBackupBytes } from "./internal.js";
+import { isStremioProcessRunning, mutationBlockReason } from "./guard.js";
+import { assertBackupHashes, restoreBackupBytes } from "./internal.js";
 import { writeActivePatch } from "./active.js";
 import type {
   ApplyPatchResult,
@@ -33,6 +33,10 @@ start "" "${executablePath}" --webui-url="${webuiUrl}"
 `;
 }
 
+function targetKey(target: string): string {
+  return path.win32.resolve(target).toLowerCase();
+}
+
 export async function applyManagedLauncher(
   options: PatchOptions,
 ): Promise<OperationResult<ApplyPatchResult>> {
@@ -46,6 +50,9 @@ export async function applyManagedLauncher(
   }
 
   const target = managedLauncherPath(env);
+  // The launcher lives in StremioX-managed state; authorise this exact target.
+  const policy = { allowedTargets: [target] };
+  const key = targetKey(target);
   const existed = await isFile(target);
   let backupId: string | undefined;
   let previousHash: string | undefined;
@@ -57,6 +64,7 @@ export async function applyManagedLauncher(
       label: "pre-patch:managed-launcher",
       stremioVersion: options.installation.version,
       installationId: options.installation.installationId,
+      ...policy,
     });
     if (backup.status !== "ok" || !backup.data) {
       return fail("error", `Backup failed: ${backup.message}`);
@@ -65,7 +73,8 @@ export async function applyManagedLauncher(
     previousHash = await hashFile(target);
   }
 
-  const afterHash = await hashText(buildLauncherScript(options.installation.executablePath, url));
+  const contents = buildLauncherScript(options.installation.executablePath, url);
+  const afterHash = await hashText(contents);
   const plan: PatchPlan = {
     strategyId: "managed-launcher",
     createdAt: (options.now ?? new Date()).toISOString(),
@@ -85,7 +94,7 @@ export async function applyManagedLauncher(
   };
 
   try {
-    await atomicWriteFile(target, buildLauncherScript(options.installation.executablePath, url));
+    await atomicWriteFile(target, contents);
     const writtenHash = await hashFile(target);
     if (writtenHash !== afterHash) {
       throw new Error("Launcher hash verification failed");
@@ -93,17 +102,38 @@ export async function applyManagedLauncher(
     await writeActivePatch(plan, env);
     return ok({ plan, backupIds: backupId ? [backupId] : [] }, "Managed launcher applied");
   } catch (error) {
+    const rollbackErrors: string[] = [];
     try {
-      if (backupId) await restoreBackupBytes(backupId, env);
-      else await rm(target, { force: true });
+      if (await isStremioProcessRunning({ processRunning: options.processRunning })) {
+        throw new Error("Close Stremio before rolling back a patch");
+      }
+      const currentHash = (await isFile(target)) ? await hashFile(target) : undefined;
+      if (currentHash === previousHash && currentHash !== afterHash) {
+        // The write never landed; there is nothing to roll back.
+      } else if (currentHash !== afterHash) {
+        throw new Error("Refusing to roll back a launcher that changed after patching");
+      } else if (backupId && previousHash) {
+        await restoreBackupBytes(backupId, env, {
+          ...policy,
+          processRunning: options.processRunning,
+          expectedCurrentHashes: { [key]: afterHash },
+          expectedHashes: { [key]: previousHash },
+        });
+      } else {
+        await rm(target, { force: true });
+        if (await isFile(target)) throw new Error("Failed to remove generated launcher");
+      }
     } catch (rollbackError) {
+      rollbackErrors.push(
+        rollbackError instanceof Error ? rollbackError.message : String(rollbackError),
+      );
+    }
+    if (rollbackErrors.length > 0) {
       return fail(
         "restoration-required",
         `Apply failed: ${
           error instanceof Error ? error.message : String(error)
-        }. Rollback failed: ${
-          rollbackError instanceof Error ? rollbackError.message : String(rollbackError)
-        }`,
+        }. Rollback failed: ${rollbackErrors.join("; ")}`,
       );
     }
     return fail("error", error instanceof Error ? error.message : String(error));
@@ -128,26 +158,90 @@ export async function removeManagedLauncher(
   if (!(await isFile(target))) {
     return ok({ removed: [], restored: [], backupIds: [] }, "Managed launcher was not present");
   }
+  const policy = { allowedTargets: [target] };
+  const key = targetKey(target);
+  const patchTarget = plan.targets[0];
+  const currentHash = await hashFile(target);
 
-  // The launcher lives inside StremioX-managed state. Its original bytes, if any,
-  // were already captured by the backup created during apply. No additional
-  // backup is needed before removing a generated file.
+  if (patchTarget?.backupId && patchTarget.previousHash) {
+    try {
+      await assertBackupHashes(
+        patchTarget.backupId,
+        { [key]: patchTarget.previousHash },
+        env,
+        policy,
+      );
+    } catch (error) {
+      return fail("error", `Cannot verify previousHash: ${
+        error instanceof Error ? error.message : String(error)
+      }`);
+    }
+  }
+
+  // Always preserve the bytes present at removal time before changing them.
+  const safety = await createBackup({
+    env,
+    targets: [target],
+    label: "pre-remove:managed-launcher",
+    ...policy,
+  });
+  if (safety.status !== "ok" || !safety.data) {
+    return fail("error", `Safety backup failed: ${safety.message}`);
+  }
+
   try {
-    const patchTarget = plan.targets[0];
-    if (patchTarget?.backupId) {
-      await restoreBackupBytes(patchTarget.backupId, env);
+    if (await isStremioProcessRunning({ processRunning: options.processRunning })) {
+      throw new Error("Close Stremio before removing a patch");
+    }
+    let restored = false;
+    if (patchTarget?.backupId && patchTarget.previousHash) {
+      await restoreBackupBytes(patchTarget.backupId, env, {
+        ...policy,
+        processRunning: options.processRunning,
+        expectedHashes: { [key]: patchTarget.previousHash },
+      });
+      restored = true;
+      if (!(await isFile(target)) || (await hashFile(target)) !== patchTarget.previousHash) {
+        throw new Error("previousHash verification failed after restore");
+      }
     } else {
       await rm(target, { force: true });
+      if (await isFile(target)) throw new Error("Failed to remove generated launcher");
     }
     return ok(
       {
-        removed: patchTarget?.backupId ? [] : [target],
-        restored: patchTarget?.backupId ? [target] : [],
-        backupIds: [],
+        removed: restored ? [] : [target],
+        restored: restored ? [target] : [],
+        backupIds: [safety.data.id],
       },
       "Managed launcher removed",
     );
   } catch (error) {
-    return fail("error", error instanceof Error ? error.message : String(error));
+    const rollbackErrors: string[] = [];
+    try {
+      if (await isStremioProcessRunning({ processRunning: options.processRunning })) {
+        throw new Error("Close Stremio before rolling back a patch removal");
+      }
+      await restoreBackupBytes(safety.data.id, env, {
+        ...policy,
+        processRunning: options.processRunning,
+        expectedHashes: { [key]: currentHash },
+      });
+      if ((await hashFile(target)) !== currentHash) {
+        throw new Error("Rollback hash verification failed");
+      }
+    } catch (rollbackError) {
+      rollbackErrors.push(
+        rollbackError instanceof Error ? rollbackError.message : String(rollbackError),
+      );
+    }
+    const suffix =
+      rollbackErrors.length > 0
+        ? ` Rollback failed: ${rollbackErrors.join("; ")}`
+        : " Rolled back from the pre-remove safety backup.";
+    return fail(
+      "restoration-required",
+      `Remove failed: ${error instanceof Error ? error.message : String(error)}.${suffix}`,
+    );
   }
 }

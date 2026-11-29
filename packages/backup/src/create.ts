@@ -1,12 +1,12 @@
 import { randomBytes } from "node:crypto";
-import { copyFile, rm, stat } from "node:fs/promises";
+import { rm, stat } from "node:fs/promises";
 import path from "node:path";
 import {
   atomicWriteJson,
+  copyFileIfExists,
   ensureDirectory,
   fail,
   hashFile,
-  isFile,
   ok,
   type OperationResult,
 } from "@stremiox/core";
@@ -16,10 +16,10 @@ import {
   getBackupFilesDirectory,
   getManifestPath,
 } from "./paths.js";
-import { isSafeBackupTarget } from "./safety.js";
+import { resolveSafeBackupTarget, type BackupTargetPolicy } from "./safety.js";
 import type { BackupFileRecord, BackupManifest } from "./types.js";
 
-export interface CreateBackupOptions {
+export interface CreateBackupOptions extends BackupTargetPolicy {
   env?: NodeJS.ProcessEnv;
   targets?: readonly string[];
   label?: string;
@@ -58,6 +58,19 @@ function validateLabel(label: string | undefined): string | undefined {
   return label;
 }
 
+async function isSafeFileForBackup(
+  target: string,
+  env: NodeJS.ProcessEnv,
+  policy: BackupTargetPolicy,
+): Promise<boolean> {
+  try {
+    await resolveSafeBackupTarget(target, env, policy);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export async function createBackup(
   options: CreateBackupOptions = {},
 ): Promise<OperationResult<BackupManifest>> {
@@ -66,6 +79,10 @@ export async function createBackup(
   const id = createBackupId(now);
   const backupDirectory = getBackupDirectory(id, env);
   const filesDirectory = getBackupFilesDirectory(id, env);
+  const policy: BackupTargetPolicy = {
+    ...(options.allowedRoots ? { allowedRoots: options.allowedRoots } : {}),
+    ...(options.allowedTargets ? { allowedTargets: options.allowedTargets } : {}),
+  };
   let createdDirectory = false;
 
   try {
@@ -75,7 +92,7 @@ export async function createBackup(
     const existingDefaults: string[] = [];
     if (!explicitTargets) {
       for (const target of defaults) {
-        if (await isFile(target)) existingDefaults.push(target);
+        if (await isSafeFileForBackup(target, env, policy)) existingDefaults.push(target);
       }
     }
     const requestedTargets = explicitTargets ? options.targets ?? [] : existingDefaults;
@@ -86,19 +103,10 @@ export async function createBackup(
     const seen = new Set<string>();
     const targets: string[] = [];
     for (const target of requestedTargets) {
-      const resolved = path.win32.resolve(target);
+      const resolved = await resolveSafeBackupTarget(target, env, policy);
       const key = resolved.toLowerCase();
       if (seen.has(key)) continue;
       seen.add(key);
-      if (!isSafeBackupTarget(resolved, env)) {
-        return fail(
-          "error",
-          `Refusing to back up a forbidden or relative path: ${resolved}`,
-        );
-      }
-      if (!(await isFile(resolved))) {
-        return fail("error", `Backup target is not a file: ${resolved}`);
-      }
       targets.push(resolved);
     }
 
@@ -109,7 +117,9 @@ export async function createBackup(
     for (const [index, target] of targets.entries()) {
       const backupPath = path.posix.join("files", index.toString());
       const destination = path.join(backupDirectory, ...backupPath.split("/"));
-      await copyFile(target, destination);
+      if (!(await copyFileIfExists(target, destination))) {
+        throw new Error(`Backup source disappeared: ${target}`);
+      }
       const originalHash = await hashFile(target);
       const copiedHash = await hashFile(destination);
       if (originalHash !== copiedHash) {

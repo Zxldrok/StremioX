@@ -1,13 +1,15 @@
+import { lstat } from "node:fs/promises";
 import path from "node:path";
 import { hashFile, isFile, readJsonFile } from "@stremiox/core";
 import { getBackupDirectory, getManifestPath, isValidBackupId } from "./paths.js";
+import { isSafeBackupTarget, type BackupTargetPolicy } from "./safety.js";
 import type {
   BackupManifest,
   BackupVerification,
   FileVerification,
 } from "./types.js";
 
-export interface VerifyBackupOptions {
+export interface VerifyBackupOptions extends BackupTargetPolicy {
   env?: NodeJS.ProcessEnv;
 }
 
@@ -21,11 +23,33 @@ function isBackupManifest(value: unknown): value is BackupManifest {
   );
 }
 
+function isBackupFileRecord(value: unknown): boolean {
+  if (typeof value !== "object" || value === null) return false;
+  const record = value as Record<string, unknown>;
+  return (
+    typeof record.originalPath === "string" &&
+    typeof record.backupPath === "string" &&
+    typeof record.sha256 === "string" &&
+    typeof record.size === "number" &&
+    typeof record.lastModified === "string"
+  );
+}
+
 export function resolveBackupFile(backupDirectory: string, backupPath: string): string | undefined {
-  if (path.isAbsolute(backupPath) || backupPath.split(/[\\/]/).includes("..")) {
+  if (path.isAbsolute(backupPath) || path.win32.isAbsolute(backupPath)) return undefined;
+  const segments = backupPath.split(/[\\/]/);
+  if (segments.some((segment) => segment === ".." || segment === "." || segment.length === 0)) {
     return undefined;
   }
-  return path.join(backupDirectory, ...backupPath.split(/[\\/]/));
+  const resolved = path.join(backupDirectory, ...segments);
+  const relative = path.win32.relative(
+    path.win32.resolve(backupDirectory),
+    path.win32.resolve(resolved),
+  );
+  if (relative.length === 0 || relative.startsWith("..") || path.win32.isAbsolute(relative)) {
+    return undefined;
+  }
+  return resolved;
 }
 
 export async function loadBackupManifest(
@@ -37,6 +61,9 @@ export async function loadBackupManifest(
   const manifest = await readJsonFile<unknown>(getManifestPath(id, env));
   if (!isBackupManifest(manifest)) throw new Error(`Invalid manifest for backup ${id}`);
   if (manifest.id !== id) throw new Error(`Backup id mismatch in manifest ${id}`);
+  if (!manifest.files.every(isBackupFileRecord)) {
+    throw new Error(`Invalid file records in manifest ${id}`);
+  }
   return manifest;
 }
 
@@ -48,6 +75,10 @@ export async function verifyBackup(
   const issues: string[] = [];
   const warnings: string[] = [];
   const files: FileVerification[] = [];
+  const policy: BackupTargetPolicy = {
+    ...(options.allowedRoots ? { allowedRoots: options.allowedRoots } : {}),
+    ...(options.allowedTargets ? { allowedTargets: options.allowedTargets } : {}),
+  };
   let manifest: BackupManifest;
 
   try {
@@ -65,6 +96,17 @@ export async function verifyBackup(
 
   const backupDirectory = getBackupDirectory(id, env);
   for (const record of manifest.files) {
+    const target = path.win32.resolve(record.originalPath);
+    if (!isSafeBackupTarget(target, env, policy)) {
+      issues.push(`Unsafe original path in manifest: ${record.originalPath}`);
+      files.push({
+        originalPath: record.originalPath,
+        backupHashValid: false,
+        originalHashValid: null,
+      });
+      continue;
+    }
+
     const backupFile = resolveBackupFile(backupDirectory, record.backupPath);
     if (!backupFile) {
       issues.push(`Unsafe backup path in manifest: ${record.backupPath}`);
@@ -78,6 +120,10 @@ export async function verifyBackup(
 
     let backupHashValid = false;
     try {
+      const backupInfo = await lstat(backupFile);
+      if (backupInfo.isSymbolicLink() || !backupInfo.isFile() || backupInfo.nlink > 1) {
+        throw new Error("backup file is not a plain file");
+      }
       backupHashValid = (await hashFile(backupFile)) === record.sha256;
       if (!backupHashValid) issues.push(`Backup hash mismatch: ${record.originalPath}`);
     } catch (error) {

@@ -29,10 +29,17 @@ export function parseShortcutInfo(stdout: string, shortcutPath: string): Shortcu
   const info: ShortcutInfo = { path: shortcutPath };
   const trimmed = stdout.trim();
   if (trimmed.length === 0) return info;
-  const parsed = JSON.parse(trimmed) as Record<string, unknown>;
-  const targetPath = optionalString(parsed.TargetPath);
-  const argumentsValue = optionalString(parsed.Arguments);
-  const workingDirectory = optionalString(parsed.WorkingDirectory);
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(trimmed);
+  } catch {
+    return info;
+  }
+  if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return info;
+  const record = parsed as Record<string, unknown>;
+  const targetPath = optionalString(record.TargetPath);
+  const argumentsValue = optionalString(record.Arguments);
+  const workingDirectory = optionalString(record.WorkingDirectory);
   if (targetPath !== undefined) info.targetPath = targetPath;
   if (argumentsValue !== undefined) info.arguments = argumentsValue;
   if (workingDirectory !== undefined) info.workingDirectory = workingDirectory;

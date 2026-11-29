@@ -7,8 +7,8 @@ import {
   runPowerShell,
 } from "@stremiox/detector";
 import { writeActivePatch } from "./active.js";
-import { mutationBlockReason } from "./guard.js";
-import { restoreBackupBytes } from "./internal.js";
+import { isStremioProcessRunning, mutationBlockReason } from "./guard.js";
+import { assertBackupHashes, restoreBackupBytes } from "./internal.js";
 import type {
   ApplyPatchResult,
   PatchOptions,
@@ -51,6 +51,10 @@ function requireShortcut(options: PatchOptions): string | undefined {
   return undefined;
 }
 
+function targetKey(target: string): string {
+  return path.win32.resolve(target).toLowerCase();
+}
+
 export async function applyShortcutArguments(
   options: PatchOptions,
 ): Promise<OperationResult<ApplyPatchResult>> {
@@ -61,6 +65,8 @@ export async function applyShortcutArguments(
   const missing = requireShortcut(options);
   if (missing) return fail("incompatible", missing);
   const shortcutPath = path.win32.resolve(options.shortcutPath ?? "");
+  const policy = { allowedTargets: [shortcutPath] };
+  const key = targetKey(shortcutPath);
 
   const url = normalizeWebUiUrl(options.webuiUrl);
   if (!url) {
@@ -85,6 +91,7 @@ export async function applyShortcutArguments(
     label: "pre-patch:shortcut-arguments",
     stremioVersion: options.installation.version,
     installationId: options.installation.installationId,
+    ...policy,
   });
   if (backup.status !== "ok" || !backup.data) {
     return fail("error", `Backup failed: ${backup.message}`);
@@ -120,16 +127,33 @@ export async function applyShortcutArguments(
     await writeActivePatch(plan, env);
     return ok({ plan, backupIds: [backup.data.id] }, "Shortcut arguments applied");
   } catch (error) {
+    const appliedHash = (await isFile(shortcutPath)) ? await hashFile(shortcutPath) : undefined;
+    const rollbackErrors: string[] = [];
     try {
-      await restoreBackupBytes(backup.data.id, env);
+      if (await isStremioProcessRunning({ processRunning: options.processRunning })) {
+        throw new Error("Close Stremio before rolling back a patch");
+      }
+      if (appliedHash === previousHash && appliedHash !== undefined) {
+        // Nothing changed on disk; no rollback write is needed.
+      } else {
+        await restoreBackupBytes(backup.data.id, env, {
+          ...policy,
+          processRunning: options.processRunning,
+          expectedCurrentHashes: appliedHash ? { [key]: appliedHash } : {},
+          expectedHashes: { [key]: previousHash },
+        });
+      }
     } catch (rollbackError) {
+      rollbackErrors.push(
+        rollbackError instanceof Error ? rollbackError.message : String(rollbackError),
+      );
+    }
+    if (rollbackErrors.length > 0) {
       return fail(
         "restoration-required",
         `Apply failed: ${
           error instanceof Error ? error.message : String(error)
-        }. Rollback failed: ${
-          rollbackError instanceof Error ? rollbackError.message : String(rollbackError)
-        }`,
+        }. Rollback failed: ${rollbackErrors.join("; ")}`,
       );
     }
     return fail("error", error instanceof Error ? error.message : String(error));
@@ -154,20 +178,43 @@ export async function removeShortcutArguments(
   if (!shortcutPath || !(await isFile(shortcutPath))) {
     return fail("error", `Shortcut not found: ${shortcutPath}`);
   }
+  const policy = { allowedTargets: [shortcutPath] };
+  const key = targetKey(shortcutPath);
+  const patchTarget = plan.targets[0];
+
+  if (patchTarget?.backupId && patchTarget.previousHash) {
+    try {
+      await assertBackupHashes(
+        patchTarget.backupId,
+        { [key]: patchTarget.previousHash },
+        env,
+        policy,
+      );
+    } catch (error) {
+      return fail("error", `Cannot verify previousHash: ${
+        error instanceof Error ? error.message : String(error)
+      }`);
+    }
+  }
 
   const before = await queryShortcut(shortcutPath, defaultCommandRunner);
   const restoredArguments = plan.metadata.previousArguments ?? withoutWebUiUrl(before.arguments ?? "");
+  const currentHash = await hashFile(shortcutPath);
 
-  const backup = await createBackup({
+  const safety = await createBackup({
     env,
     targets: [shortcutPath],
     label: "pre-remove:shortcut-arguments",
+    ...policy,
   });
-  if (backup.status !== "ok" || !backup.data) {
-    return fail("error", `Backup failed: ${backup.message}`);
+  if (safety.status !== "ok" || !safety.data) {
+    return fail("error", `Safety backup failed: ${safety.message}`);
   }
 
   try {
+    if (await isStremioProcessRunning({ processRunning: options.processRunning })) {
+      throw new Error("Close Stremio before removing a patch");
+    }
     await setShortcutArguments(shortcutPath, restoredArguments);
     const after = await queryShortcut(shortcutPath, defaultCommandRunner);
     if ((after.arguments ?? "") !== restoredArguments) {
@@ -177,11 +224,36 @@ export async function removeShortcutArguments(
       {
         removed: [],
         restored: [shortcutPath],
-        backupIds: [backup.data.id],
+        backupIds: [safety.data.id],
       },
       "Shortcut arguments restored",
     );
   } catch (error) {
-    return fail("error", error instanceof Error ? error.message : String(error));
+    const rollbackErrors: string[] = [];
+    try {
+      if (await isStremioProcessRunning({ processRunning: options.processRunning })) {
+        throw new Error("Close Stremio before rolling back a patch removal");
+      }
+      await restoreBackupBytes(safety.data.id, env, {
+        ...policy,
+        processRunning: options.processRunning,
+        expectedHashes: { [key]: currentHash },
+      });
+      if ((await hashFile(shortcutPath)) !== currentHash) {
+        throw new Error("Rollback hash verification failed");
+      }
+    } catch (rollbackError) {
+      rollbackErrors.push(
+        rollbackError instanceof Error ? rollbackError.message : String(rollbackError),
+      );
+    }
+    const suffix =
+      rollbackErrors.length > 0
+        ? ` Rollback failed: ${rollbackErrors.join("; ")}`
+        : " Rolled back from the pre-remove safety backup.";
+    return fail(
+      "restoration-required",
+      `Remove failed: ${error instanceof Error ? error.message : String(error)}.${suffix}`,
+    );
   }
 }

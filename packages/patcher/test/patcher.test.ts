@@ -5,14 +5,24 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { promisify } from "node:util";
-import { listBackups } from "@stremiox/backup";
-import { isFile } from "@stremiox/core";
+import {
+  createBackup,
+  getBackupDirectory,
+  listBackups,
+} from "@stremiox/backup";
+import { hashText, isFile } from "@stremiox/core";
 import { queryShortcut, type StremioInstallation } from "@stremiox/detector";
 import { applyPatch } from "../src/apply.js";
 import { readActivePatch } from "../src/active.js";
-import { managedLauncherPath } from "../src/launcher.js";
+import { restoreBackupBytes } from "../src/internal.js";
+import { managedLauncherPath, removeManagedLauncher } from "../src/launcher.js";
 import { removePatch } from "../src/remove.js";
-import { normalizeWebUiUrl, withWebUiUrl } from "../src/url.js";
+import {
+  normalizeWebUiUrl,
+  tokenizeArguments,
+  withWebUiUrl,
+  withoutWebUiUrl,
+} from "../src/url.js";
 
 const execFileAsync = promisify(execFile);
 const WEBUI_URL = "http://127.0.0.1:43170/";
@@ -84,6 +94,40 @@ test("normalizes only local http(s) web UI URLs", () => {
     withWebUiUrl("--existing=value", WEBUI_URL),
     `--existing=value --webui-url=${WEBUI_URL}`,
   );
+});
+
+test("tokenizes quoted shortcut arguments correctly", () => {
+  const quoted = '--user-data-dir="C:\\Program Files\\Stremio"';
+  assert.deepEqual(tokenizeArguments(quoted), [
+    "--user-data-dir=C:\\Program Files\\Stremio",
+  ]);
+  const next = withWebUiUrl(quoted, WEBUI_URL);
+  assert.deepEqual(tokenizeArguments(next), [
+    "--user-data-dir=C:\\Program Files\\Stremio",
+    `--webui-url=${WEBUI_URL}`,
+  ]);
+  assert.match(next, /"/);
+  assert.deepEqual(tokenizeArguments(withoutWebUiUrl(next)), tokenizeArguments(quoted));
+});
+
+test("apply refuses missing or incompatible Stremio versions", async () => {
+  const fixture = await makeFixture();
+  try {
+    for (const version of [null, "4.4", "9.9.9"]) {
+      const result = await applyPatch({
+        strategyId: "managed-launcher",
+        env: fixture.env,
+        installation: { ...installation(fixture), version },
+        webuiUrl: WEBUI_URL,
+        confirmed: true,
+        processRunning: async () => false,
+      });
+      assert.equal(result.status, "incompatible");
+    }
+    assert.equal(await isFile(managedLauncherPath(fixture.env)), false);
+  } finally {
+    await cleanup(fixture);
+  }
 });
 
 test("applies and removes a managed launcher", async () => {
@@ -169,6 +213,103 @@ test("applies and removes shortcut arguments with backup", async () => {
 
     const backups = await listBackups({ env: fixture.env });
     assert.ok(backups.length >= 2);
+  } finally {
+    await cleanup(fixture);
+  }
+});
+
+test("rollback restores verify the backup and the safe target", async () => {
+  const fixture = await makeFixture();
+  try {
+    const target = path.join(fixture.root, "unmanaged.lnk");
+    await writeFile(target, "original", "utf8");
+    const created = await createBackup({
+      env: fixture.env,
+      targets: [target],
+      allowedRoots: [fixture.root],
+      label: "rollback-guard-test",
+    });
+    assert.equal(created.status, "ok");
+    assert.ok(created.data);
+
+    await writeFile(target, "changed", "utf8");
+    await assert.rejects(
+      restoreBackupBytes(created.data.id, fixture.env, { processRunning: async () => false }),
+      /failed verification|forbidden path/i,
+    );
+
+    const record = created.data.files[0]!;
+    const backupFile = path.join(
+      getBackupDirectory(created.data.id, fixture.env),
+      ...record.backupPath.split("/"),
+    );
+    await writeFile(backupFile, "tampered", "utf8");
+    await assert.rejects(
+      restoreBackupBytes(created.data.id, fixture.env, {
+        allowedTargets: [target],
+        processRunning: async () => false,
+      }),
+      /failed verification/i,
+    );
+
+    await writeFile(backupFile, "original", "utf8");
+    await restoreBackupBytes(created.data.id, fixture.env, {
+      allowedTargets: [target],
+      processRunning: async () => false,
+      expectedHashes: { [target.toLowerCase()]: record.sha256 },
+    });
+    assert.equal(await readFile(target, "utf8"), "original");
+  } finally {
+    await cleanup(fixture);
+  }
+});
+
+test("managed launcher removal keeps a pre-remove safety backup and checks previousHash", async () => {
+  const fixture = await makeFixture();
+  try {
+    const target = managedLauncherPath(fixture.env);
+    await mkdir(path.dirname(target), { recursive: true });
+    await writeFile(target, "pre-existing launcher", "utf8");
+    const applied = await applyPatch({
+      strategyId: "managed-launcher",
+      env: fixture.env,
+      installation: installation(fixture),
+      webuiUrl: WEBUI_URL,
+      confirmed: true,
+      processRunning: async () => false,
+    });
+    assert.equal(applied.status, "ok");
+    assert.ok(applied.data);
+    const contents = await readFile(target, "utf8");
+    const plan = applied.data.plan;
+
+    const mismatched = {
+      ...plan,
+      targets: plan.targets.map((entry) => ({
+        ...entry,
+        previousHash: hashText("not the original"),
+      })),
+    };
+    const rejected = await removeManagedLauncher(mismatched, {
+      env: fixture.env,
+      confirmed: true,
+      processRunning: async () => false,
+    });
+    assert.equal(rejected.status, "error");
+    assert.match(rejected.message, /previousHash/);
+    assert.equal(await readFile(target, "utf8"), contents);
+
+    const before = (await listBackups({ env: fixture.env })).length;
+    const removed = await removeManagedLauncher(plan, {
+      env: fixture.env,
+      confirmed: true,
+      processRunning: async () => false,
+    });
+    assert.equal(removed.status, "ok");
+    assert.ok(removed.data);
+    assert.equal(removed.data.backupIds.length, 1);
+    assert.equal((await listBackups({ env: fixture.env })).length, before + 1);
+    assert.equal(await readFile(target, "utf8"), "pre-existing launcher");
   } finally {
     await cleanup(fixture);
   }

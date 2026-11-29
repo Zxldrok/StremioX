@@ -39,6 +39,7 @@ test("creates a verified immutable backup", async () => {
     const result = await createBackup({
       env: fixture.env,
       targets: [target],
+      allowedRoots: [fixture.targetsDirectory],
       label: "unit test",
       stremioVersion: "4.4.181",
     });
@@ -48,7 +49,10 @@ test("creates a verified immutable backup", async () => {
     assert.equal(result.data.files.length, 1);
     assert.equal(result.data.stremioVersion, "4.4.181");
 
-    const verification = await verifyBackup(result.data.id, { env: fixture.env });
+    const verification = await verifyBackup(result.data.id, {
+      env: fixture.env,
+      allowedRoots: [fixture.targetsDirectory],
+    });
     assert.equal(verification.valid, true);
     assert.deepEqual(verification.issues, []);
     assert.equal(await readFile(target, "utf8"), "original shortcut");
@@ -68,6 +72,7 @@ test("refuses to back up Stremio user data", async () => {
     const result = await createBackup({
       env: fixture.env,
       targets: [forbidden],
+      allowedRoots: [forbiddenDirectory],
     });
 
     assert.equal(result.status, "error");
@@ -83,7 +88,11 @@ test("detects tampering with backed-up bytes", async () => {
     const target = path.join(fixture.targetsDirectory, "launcher.txt");
     await writeFile(target, "original", "utf8");
 
-    const result = await createBackup({ env: fixture.env, targets: [target] });
+    const result = await createBackup({
+      env: fixture.env,
+      targets: [target],
+      allowedRoots: [fixture.targetsDirectory],
+    });
     assert.equal(result.status, "ok");
     assert.ok(result.data);
 
@@ -95,7 +104,10 @@ test("detects tampering with backed-up bytes", async () => {
     );
     await writeFile(backupFile, "tampered", "utf8");
 
-    const verification = await verifyBackup(result.data.id, { env: fixture.env });
+    const verification = await verifyBackup(result.data.id, {
+      env: fixture.env,
+      allowedRoots: [fixture.targetsDirectory],
+    });
     assert.equal(verification.valid, false);
     assert.ok(verification.issues.some((issue) => issue.includes("Backup hash mismatch")));
   } finally {
@@ -109,13 +121,18 @@ test("restores a backup and creates a safety backup first", async () => {
     const target = path.join(fixture.targetsDirectory, "shortcut.lnk");
     await writeFile(target, "original", "utf8");
 
-    const created = await createBackup({ env: fixture.env, targets: [target] });
+    const created = await createBackup({
+      env: fixture.env,
+      targets: [target],
+      allowedRoots: [fixture.targetsDirectory],
+    });
     assert.equal(created.status, "ok");
     assert.ok(created.data);
 
     await writeFile(target, "changed by test", "utf8");
     const restored = await restoreBackup(created.data.id, {
       env: fixture.env,
+      allowedRoots: [fixture.targetsDirectory],
       confirmed: true,
       processRunning: async () => false,
     });
@@ -142,13 +159,18 @@ test("restore requires explicit confirmation", async () => {
   try {
     const target = path.join(fixture.targetsDirectory, "shortcut.lnk");
     await writeFile(target, "original", "utf8");
-    const created = await createBackup({ env: fixture.env, targets: [target] });
+    const created = await createBackup({
+      env: fixture.env,
+      targets: [target],
+      allowedRoots: [fixture.targetsDirectory],
+    });
     assert.equal(created.status, "ok");
     assert.ok(created.data);
 
     await writeFile(target, "changed", "utf8");
     const result = await restoreBackup(created.data.id, {
       env: fixture.env,
+      allowedRoots: [fixture.targetsDirectory],
       confirmed: false,
       processRunning: async () => false,
     });
@@ -161,18 +183,57 @@ test("restore requires explicit confirmation", async () => {
   }
 });
 
+test("restore re-checks the process immediately before writing", async () => {
+  const fixture = await makeFixture();
+  try {
+    const target = path.join(fixture.targetsDirectory, "shortcut.lnk");
+    await writeFile(target, "original", "utf8");
+    const created = await createBackup({
+      env: fixture.env,
+      targets: [target],
+      allowedRoots: [fixture.targetsDirectory],
+    });
+    assert.equal(created.status, "ok");
+    assert.ok(created.data);
+
+    await writeFile(target, "changed", "utf8");
+    let checks = 0;
+    const result = await restoreBackup(created.data.id, {
+      env: fixture.env,
+      allowedRoots: [fixture.targetsDirectory],
+      confirmed: true,
+      processRunning: async () => {
+        checks += 1;
+        return checks > 1;
+      },
+    });
+
+    assert.ok(checks >= 2);
+    assert.equal(result.status, "restoration-required");
+    assert.match(result.message, /Close Stremio/);
+    assert.equal(await readFile(target, "utf8"), "changed");
+  } finally {
+    await cleanup(fixture);
+  }
+});
+
 test("restore refuses while Stremio is running", async () => {
   const fixture = await makeFixture();
   try {
     const target = path.join(fixture.targetsDirectory, "shortcut.lnk");
     await writeFile(target, "original", "utf8");
-    const created = await createBackup({ env: fixture.env, targets: [target] });
+    const created = await createBackup({
+      env: fixture.env,
+      targets: [target],
+      allowedRoots: [fixture.targetsDirectory],
+    });
     assert.equal(created.status, "ok");
     assert.ok(created.data);
 
     await writeFile(target, "changed", "utf8");
     const result = await restoreBackup(created.data.id, {
       env: fixture.env,
+      allowedRoots: [fixture.targetsDirectory],
       confirmed: true,
       processRunning: async () => true,
     });

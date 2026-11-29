@@ -1,10 +1,12 @@
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { createReadStream } from "node:fs";
 import {
   copyFile,
+  lstat,
   mkdir,
   readFile,
   rename,
+  rm,
   stat,
   writeFile,
 } from "node:fs/promises";
@@ -47,14 +49,62 @@ export async function readJsonFile<T>(target: string): Promise<T> {
   return JSON.parse(await readTextFile(target)) as T;
 }
 
+/** Returns true only for a plain file: no symlink, junction or extra hardlink. */
+export async function isSafeRegularFile(target: string): Promise<boolean> {
+  try {
+    const info = await lstat(target);
+    return info.isFile() && !info.isSymbolicLink() && info.nlink <= 1;
+  } catch {
+    return false;
+  }
+}
+
+async function assertNoReparseAncestors(start: string): Promise<void> {
+  let current = path.resolve(start);
+  for (;;) {
+    let info;
+    try {
+      info = await lstat(current);
+    } catch {
+      return;
+    }
+    if (info.isSymbolicLink()) {
+      throw new Error(`Refusing path through a symlink or junction: ${current}`);
+    }
+    const parent = path.dirname(current);
+    if (parent === current) return;
+    current = parent;
+  }
+}
+
+async function assertSafeCopyEndpoint(target: string, mustExist: boolean): Promise<void> {
+  await assertNoReparseAncestors(path.dirname(target));
+  let info;
+  try {
+    info = await lstat(target);
+  } catch {
+    if (mustExist) throw new Error(`Copy source does not exist: ${target}`);
+    return;
+  }
+  if (info.isSymbolicLink()) throw new Error(`Refusing to copy through a symlink: ${target}`);
+  if (!info.isFile()) throw new Error(`Refusing to copy a non-file: ${target}`);
+  if (info.nlink > 1) throw new Error(`Refusing to copy a hardlink: ${target}`);
+}
+
 export async function atomicWriteFile(
   target: string,
   contents: string | Uint8Array,
 ): Promise<void> {
-  await ensureDirectory(path.dirname(target));
-  const temporary = `${target}.${process.pid}.${Date.now()}.tmp`;
-  await writeFile(temporary, contents);
-  await rename(temporary, target);
+  const directory = path.dirname(target);
+  await ensureDirectory(directory);
+  // An unguessable name prevents collisions and predictable temp-file planted attacks.
+  const temporary = path.join(directory, `.${path.basename(target)}.${randomUUID()}.tmp`);
+  try {
+    await writeFile(temporary, contents, { flag: "wx" });
+    await rename(temporary, target);
+  } finally {
+    await rm(temporary, { force: true }).catch(() => undefined);
+  }
 }
 
 export async function atomicWriteJson(
@@ -65,6 +115,8 @@ export async function atomicWriteJson(
 }
 
 export async function copyFileIfExists(source: string, destination: string): Promise<boolean> {
+  await assertSafeCopyEndpoint(source, true);
+  await assertSafeCopyEndpoint(destination, false);
   if (!(await isFile(source))) return false;
   await ensureDirectory(path.dirname(destination));
   await copyFile(source, destination);

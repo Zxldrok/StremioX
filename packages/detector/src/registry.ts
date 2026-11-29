@@ -38,7 +38,12 @@ export function parseRegistryEntries(stdout: string): RegistryEntry[] {
   const trimmed = stdout.trim();
   if (trimmed.length === 0) return [];
 
-  const parsed = JSON.parse(trimmed) as unknown;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(trimmed);
+  } catch {
+    return [];
+  }
   const rows = Array.isArray(parsed) ? parsed : [parsed];
   const entries: RegistryEntry[] = [];
 
@@ -65,11 +70,18 @@ export function parseRegistryEntries(stdout: string): RegistryEntry[] {
   return entries;
 }
 
+/** Registry identity must look like Stremio before it can raise confidence. */
+export function isStremioRegistryEntry(entry: RegistryEntry): boolean {
+  const name = entry.displayName?.toLowerCase() ?? "";
+  const publisher = entry.publisher?.toLowerCase() ?? "";
+  return name.includes("stremio") && (publisher.includes("stremio") || publisher.includes("smart code"));
+}
+
 export async function queryRegistryEntries(
   runner: CommandRunner,
 ): Promise<RegistryEntry[]> {
   const output = await runPowerShell(REGISTRY_QUERY_SCRIPT, runner);
-  if (output.exitCode !== 0 && output.stdout.trim().length === 0) {
+  if (output.exitCode !== 0) {
     throw new Error(
       `registry query failed: ${output.stderr.trim() || `exit ${output.exitCode}`}`,
     );
@@ -77,10 +89,30 @@ export async function queryRegistryEntries(
   return parseRegistryEntries(output.stdout);
 }
 
+const NON_INSTALLER_EXECUTABLES = new Set([
+  "msiexec.exe",
+  "rundll32.exe",
+  "cmd.exe",
+  "powershell.exe",
+  "pwsh.exe",
+]);
+
 export function installRootFromUninstallString(uninstallString: string): string | undefined {
-  const match = /^\s*"?([^"]+?\.exe)"?(?:\s|$)/i.exec(uninstallString);
-  if (!match || !match[1]) return undefined;
-  return path.win32.dirname(match[1]);
+  let executable: string | undefined;
+  if (uninstallString.trimStart().startsWith('"')) {
+    const quoted = /^\s*"([^"]+)"/.exec(uninstallString);
+    executable = quoted?.[1];
+  } else {
+    // Unquoted paths with spaces are common in uninstall strings; keep
+    // everything up to the first executable suffix as the candidate path.
+    const unquoted = /^\s*(.*?\.exe)(?=\s|$)/i.exec(uninstallString);
+    executable = unquoted?.[1]?.trim();
+  }
+  if (!executable || !/\.exe$/i.test(executable)) return undefined;
+
+  const name = path.win32.basename(executable).toLowerCase();
+  if (NON_INSTALLER_EXECUTABLES.has(name) || !/^uninst/i.test(name)) return undefined;
+  return path.win32.dirname(executable);
 }
 
 export function candidateRootsFromRegistry(entries: readonly RegistryEntry[]): string[] {

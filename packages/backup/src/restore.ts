@@ -10,11 +10,14 @@ import {
 } from "@stremiox/core";
 import { createBackup } from "./create.js";
 import { getBackupDirectory } from "./paths.js";
-import { isSafeBackupTarget } from "./safety.js";
+import {
+  resolveSafeBackupTarget,
+  type BackupTargetPolicy,
+} from "./safety.js";
 import type { BackupFileRecord, BackupManifest, RestoreReport } from "./types.js";
 import { loadBackupManifest, resolveBackupFile, verifyBackup } from "./verify.js";
 
-export interface RestoreBackupOptions {
+export interface RestoreBackupOptions extends BackupTargetPolicy {
   env?: NodeJS.ProcessEnv;
   confirmed?: boolean;
   processRunning?: () => Promise<boolean>;
@@ -22,6 +25,9 @@ export interface RestoreBackupOptions {
 }
 
 async function defaultProcessRunning(): Promise<boolean> {
+  // Restoring a Windows installation from another platform cannot be guarded
+  // by tasklist.exe, so refuse instead of assuming Stremio is closed.
+  if (process.platform !== "win32") return true;
   return (
     (await isWindowsProcessRunning("stremio.exe")) ||
     (await isWindowsProcessRunning("stremio-runtime.exe"))
@@ -29,16 +35,30 @@ async function defaultProcessRunning(): Promise<boolean> {
 }
 
 async function writeRecords(
+  backupId: string,
   records: readonly BackupFileRecord[],
   backupDirectory: string,
   env: NodeJS.ProcessEnv,
+  policy: BackupTargetPolicy,
+  processRunning: () => Promise<boolean>,
 ): Promise<string[]> {
+  const verification = await verifyBackup(backupId, { env, ...policy });
+  if (!verification.valid) {
+    throw new Error(`Backup ${backupId} failed verification: ${verification.issues.join("; ")}`);
+  }
+
   const written: string[] = [];
   for (const record of records) {
-    const target = path.win32.resolve(record.originalPath);
-    if (!isSafeBackupTarget(target, env)) {
-      throw new Error(`Refusing to restore a forbidden path: ${target}`);
+    // Re-check as close as possible to every write: Stremio may have started
+    // while the safety backup was being created.
+    if (await processRunning()) {
+      throw new Error("Close Stremio before restoring a backup");
     }
+    const target = await resolveSafeBackupTarget(
+      path.win32.resolve(record.originalPath),
+      env,
+      { ...policy, allowMissing: true },
+    );
     const source = resolveBackupFile(backupDirectory, record.backupPath);
     if (!source) throw new Error(`Unsafe backup path: ${record.backupPath}`);
     const contents = await readFile(source);
@@ -57,12 +77,19 @@ export async function restoreBackup(
   options: RestoreBackupOptions = {},
 ): Promise<OperationResult<RestoreReport>> {
   const env = options.env ?? process.env;
+  const policy: BackupTargetPolicy = {
+    ...(options.allowedRoots ? { allowedRoots: options.allowedRoots } : {}),
+    ...(options.allowedTargets ? { allowedTargets: options.allowedTargets } : {}),
+  };
 
+  if (process.platform !== "win32") {
+    return fail("error", "Backup restore is only supported on Windows");
+  }
   if (options.confirmed !== true) {
     return fail("cancelled", "Restore requires explicit confirmation (--confirm)");
   }
 
-  const verification = await verifyBackup(id, { env });
+  const verification = await verifyBackup(id, { env, ...policy });
   if (!verification.valid) {
     return fail(
       "error",
@@ -101,6 +128,7 @@ export async function restoreBackup(
     installationId: manifest.installationId,
     restoreOf: id,
     now: options.now ?? new Date(),
+    ...policy,
   });
   if (safety.status !== "ok" || !safety.data) {
     return fail("error", `Safety backup failed: ${safety.message}`);
@@ -109,9 +137,12 @@ export async function restoreBackup(
 
   try {
     const restoredFiles = await writeRecords(
+      id,
       manifest.files,
       getBackupDirectory(id, env),
       env,
+      policy,
+      processCheck,
     );
     return ok(
       {
@@ -126,9 +157,12 @@ export async function restoreBackup(
     const rollbackErrors: string[] = [];
     try {
       await writeRecords(
+        safetyManifest.id,
         safetyManifest.files,
         getBackupDirectory(safetyManifest.id, env),
         env,
+        policy,
+        processCheck,
       );
     } catch (rollbackError) {
       rollbackErrors.push(

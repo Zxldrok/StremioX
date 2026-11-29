@@ -33,13 +33,20 @@ function optionalString(value: unknown): string | undefined {
 export function parseVersionInfo(stdout: string): VersionInfo | undefined {
   const trimmed = stdout.trim();
   if (trimmed.length === 0) return undefined;
-  const parsed = JSON.parse(trimmed) as Record<string, unknown>;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(trimmed);
+  } catch {
+    return undefined;
+  }
+  if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return undefined;
+  const record = parsed as Record<string, unknown>;
   const info: VersionInfo = {};
-  const fileVersion = optionalString(parsed.FileVersion);
-  const productVersion = optionalString(parsed.ProductVersion);
-  const productName = optionalString(parsed.ProductName);
-  const companyName = optionalString(parsed.CompanyName);
-  const fileDescription = optionalString(parsed.FileDescription);
+  const fileVersion = optionalString(record.FileVersion);
+  const productVersion = optionalString(record.ProductVersion);
+  const productName = optionalString(record.ProductName);
+  const companyName = optionalString(record.CompanyName);
+  const fileDescription = optionalString(record.FileDescription);
   if (fileVersion !== undefined) info.fileVersion = fileVersion;
   if (productVersion !== undefined) info.productVersion = productVersion;
   if (productName !== undefined) info.productName = productName;

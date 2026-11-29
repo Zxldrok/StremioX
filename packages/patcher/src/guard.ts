@@ -12,16 +12,27 @@ async function defaultProcessRunning(): Promise<boolean> {
   );
 }
 
+/** Fail closed off Windows: the process guard relies on tasklist.exe. */
+export async function isStremioProcessRunning(
+  options: { processRunning?: (() => Promise<boolean>) | undefined } = {},
+): Promise<boolean> {
+  if (process.platform !== "win32") return true;
+  const check = options.processRunning ?? defaultProcessRunning;
+  return check();
+}
+
 export async function mutationBlockReason(
   options: MutationGuardOptions,
 ): Promise<string | undefined> {
   if (options.confirmed !== true) {
     return "This mutation requires explicit confirmation (--confirm)";
   }
-  const check = options.processRunning ?? defaultProcessRunning;
+  if (process.platform !== "win32") {
+    return "Stremio patching is only supported on Windows";
+  }
   let running = false;
   try {
-    running = await check();
+    running = await isStremioProcessRunning({ processRunning: options.processRunning });
   } catch (error) {
     return `Could not check whether Stremio is running: ${
       error instanceof Error ? error.message : String(error)
