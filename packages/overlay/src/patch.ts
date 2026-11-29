@@ -11,8 +11,11 @@ export interface PatchedHtml {
     cssTag: boolean;
     jsTag: boolean;
     streamingServer: boolean;
+    title: boolean;
   };
 }
+
+const STREMIOX_TITLE = "StremioX";
 
 function escapeHtmlAttribute(value: string): string {
   return value
@@ -33,7 +36,14 @@ export function patchShellHtml(html: string, options: PatchHtmlOptions): Patched
     }
   }
 
-  const closeHead = /<\/head\s*>/i.exec(html);
+  // The official shell has one real <title>; later ones can live inside Angular
+  // templates, so only the first is replaced.
+  const titledHtml = html.replace(
+    /<title(?:\s[^>]*)?>[\s\S]*?<\/title\s*>/i,
+    `<title>${STREMIOX_TITLE}</title>`,
+  );
+
+  const closeHead = /<\/head\s*>/i.exec(titledHtml);
   if (!closeHead || closeHead.index === undefined) {
     throw new Error("Shell HTML has no </head> element");
   }
@@ -49,13 +59,14 @@ export function patchShellHtml(html: string, options: PatchHtmlOptions): Patched
     "",
   ].join("\n");
 
-  const patched = `${html.slice(0, closeHead.index)}${injection}${html.slice(closeHead.index)}`;
+  const patched = `${titledHtml.slice(0, closeHead.index)}${injection}${titledHtml.slice(closeHead.index)}`;
   return {
     html: patched,
     markers: {
       cssTag: patched.includes(cssUrl),
       jsTag: patched.includes(jsUrl),
       streamingServer: patched.includes(options.streamingServer),
+      title: titledHtml !== html,
     },
   };
 }

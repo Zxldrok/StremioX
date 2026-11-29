@@ -97,7 +97,10 @@ test("patches the official shell HTML after the asset tags", () => {
   });
   assert.equal(patched.markers.cssTag, true);
   assert.equal(patched.markers.jsTag, true);
+  assert.equal(patched.markers.title, true);
   assert.ok(patched.html.indexOf("/stremiox/inject.css") > patched.html.indexOf("blob.js?ver=test"));
+  assert.match(patched.html, /<title>StremioX<\/title>/);
+  assert.doesNotMatch(patched.html, /<title>Stremio<\/title>/);
   assert.match(patched.html, /stremiox-overlay/);
 });
 

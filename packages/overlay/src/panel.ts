@@ -1189,6 +1189,7 @@ export function panelJs(token: string | undefined): string {
 
   function init() {
     if (document.getElementById('stremiox-panel')) return;
+    document.title = 'StremioX';
     document.documentElement.setAttribute('data-stremiox-overlay', '1');
     var backdrop = el('div', { id: 'stremiox-panel-backdrop', onclick: function () { toggle(false); } });
     var panel = el('div', { id: 'stremiox-panel', role: 'dialog', 'aria-label': 'StremioX' }, [
@@ -1207,7 +1208,7 @@ export function panelJs(token: string | undefined): string {
     ]);
     var launcher = el('button', {
       id: 'stremiox-launcher', type: 'button', title: 'Ouvrir StremioX (Ctrl + Maj + S)', 'aria-label': 'Ouvrir StremioX',
-      text: 'SX', onclick: function () { toggle(); }
+      onclick: function () { toggle(); }
     });
     var toastNode = el('div', { id: 'stremiox-toast', class: 'sx-toast', role: 'status', 'data-visible': 'false' });
     document.body.appendChild(backdrop);

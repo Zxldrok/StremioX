@@ -227,8 +227,13 @@ test("injects the integrated panel while preserving customization layers", async
     assert.match(assets.css, /#stremiox-panel/);
     assert.match(assets.css, /html\[data-stremiox-overlay="1"\] body #topbar \.logo img/);
     assert.match(assets.css, /data:image\/png;base64,iVBORw0KGgo/);
+    assert.match(assets.css, /html\[data-stremiox-overlay="1"\] #stremiox-launcher/);
+    assert.ok((assets.css.match(/data:image\/png;base64,iVBORw0KGgo/g) ?? []).length >= 2);
     assert.match(assets.css, /\.custom-panel-layer/);
     assert.match(assets.js, /stremiox-launcher/);
+    assert.match(assets.js, /id: 'stremiox-launcher'[\s\S]{0,180}aria-label': 'Ouvrir StremioX'/);
+    assert.match(assets.js, /document\.title = 'StremioX'/);
+    assert.doesNotMatch(assets.js, /text: 'SX'/);
     assert.match(assets.js, /x-stremiox-token/);
     assert.match(assets.js, /marketplace\/install/);
     assert.match(assets.js, /shiftKey/);
