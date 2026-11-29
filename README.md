@@ -13,6 +13,10 @@
 </div>
 
 <p align="center">
+  <strong>Language:</strong> <a href="README.md"><strong>English</strong></a> · <a href="README.fr.md">Français</a>
+</p>
+
+<p align="center">
   <a href="#install">Install</a> ·
   <a href="#quick-start">Quick start</a> ·
   <a href="#features">Features</a> ·
