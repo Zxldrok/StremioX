@@ -49,7 +49,7 @@ jobs:
         run: pnpm release:pack
 
       - name: Validate release archive
-        run: pnpm validate:release -- --tag ${{ github.ref_name }}
+        run: pnpm validate:release --tag ${{ github.ref_name }}
 
       - name: Publish GitHub release
         shell: pwsh
