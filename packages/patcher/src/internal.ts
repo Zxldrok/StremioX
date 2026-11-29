@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import {
+  canonicalPath,
   getBackupDirectory,
   loadBackupManifest,
   resolveBackupFile,
@@ -20,8 +21,9 @@ export interface RestoreBackupBytesOptions extends BackupTargetPolicy {
   expectedHashes?: Readonly<Record<string, string>>;
 }
 
-function targetKey(target: string): string {
-  return path.win32.resolve(target).toLowerCase();
+/** Hash-map keys must use the same canonical path form as backup manifests. */
+async function targetKey(target: string): Promise<string> {
+  return (await canonicalPath(path.win32.resolve(target))).toLowerCase();
 }
 
 function hashBytes(contents: Uint8Array): string {
@@ -41,7 +43,7 @@ export async function assertBackupHashes(
   }
   const manifest = await loadBackupManifest(backupId, { env });
   for (const record of manifest.files) {
-    const expected = expectedHashes[targetKey(record.originalPath)];
+    const expected = expectedHashes[await targetKey(record.originalPath)];
     if (expected !== undefined && expected !== record.sha256) {
       throw new Error(`previousHash verification failed for ${record.originalPath}`);
     }
@@ -82,7 +84,7 @@ export async function restoreBackupBytes(
       env,
       { ...policy, allowMissing: true },
     );
-    const key = targetKey(record.originalPath);
+    const key = await targetKey(record.originalPath);
     const expectedCurrent = options.expectedCurrentHashes?.[key];
     if (expectedCurrent !== undefined && (await isFile(target))) {
       const currentHash = await hashFile(target);

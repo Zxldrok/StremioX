@@ -1,5 +1,5 @@
 import path from "node:path";
-import { createBackup } from "@stremiox/backup";
+import { canonicalPath, createBackup } from "@stremiox/backup";
 import { fail, hashFile, isFile, ok, type OperationResult } from "@stremiox/core";
 import {
   defaultCommandRunner,
@@ -51,8 +51,9 @@ function requireShortcut(options: PatchOptions): string | undefined {
   return undefined;
 }
 
-function targetKey(target: string): string {
-  return path.win32.resolve(target).toLowerCase();
+/** Keep hash-map keys aligned with the canonical paths stored in manifests. */
+async function targetKey(target: string): Promise<string> {
+  return (await canonicalPath(path.win32.resolve(target))).toLowerCase();
 }
 
 export async function applyShortcutArguments(
@@ -66,7 +67,7 @@ export async function applyShortcutArguments(
   if (missing) return fail("incompatible", missing);
   const shortcutPath = path.win32.resolve(options.shortcutPath ?? "");
   const policy = { allowedTargets: [shortcutPath] };
-  const key = targetKey(shortcutPath);
+  const key = await targetKey(shortcutPath);
 
   const url = normalizeWebUiUrl(options.webuiUrl);
   if (!url) {
@@ -179,7 +180,7 @@ export async function removeShortcutArguments(
     return fail("error", `Shortcut not found: ${shortcutPath}`);
   }
   const policy = { allowedTargets: [shortcutPath] };
-  const key = targetKey(shortcutPath);
+  const key = await targetKey(shortcutPath);
   const patchTarget = plan.targets[0];
 
   if (patchTarget?.backupId && patchTarget.previousHash) {

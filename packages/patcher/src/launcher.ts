@@ -1,6 +1,6 @@
 import { rm } from "node:fs/promises";
 import path from "node:path";
-import { createBackup } from "@stremiox/backup";
+import { canonicalPath, createBackup } from "@stremiox/backup";
 import {
   atomicWriteFile,
   fail,
@@ -33,8 +33,9 @@ start "" "${executablePath}" --webui-url="${webuiUrl}"
 `;
 }
 
-function targetKey(target: string): string {
-  return path.win32.resolve(target).toLowerCase();
+/** Keep hash-map keys aligned with the canonical paths stored in manifests. */
+async function targetKey(target: string): Promise<string> {
+  return (await canonicalPath(path.win32.resolve(target))).toLowerCase();
 }
 
 export async function applyManagedLauncher(
@@ -52,7 +53,7 @@ export async function applyManagedLauncher(
   const target = managedLauncherPath(env);
   // The launcher lives in StremioX-managed state; authorise this exact target.
   const policy = { allowedTargets: [target] };
-  const key = targetKey(target);
+  const key = await targetKey(target);
   const existed = await isFile(target);
   let backupId: string | undefined;
   let previousHash: string | undefined;
@@ -159,7 +160,7 @@ export async function removeManagedLauncher(
     return ok({ removed: [], restored: [], backupIds: [] }, "Managed launcher was not present");
   }
   const policy = { allowedTargets: [target] };
-  const key = targetKey(target);
+  const key = await targetKey(target);
   const patchTarget = plan.targets[0];
   const currentHash = await hashFile(target);
 
