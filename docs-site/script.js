@@ -34,12 +34,33 @@
     var text = command.textContent || "";
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(text).then(function () {
-        announce("Command copied to clipboard.");
+        announce("Commande copiée dans le presse-papiers.");
       }).catch(function () {
-        announce(fallbackCopy(text) ? "Command copied to clipboard." : "Copy failed — select the command manually.");
+        announce(fallbackCopy(text) ? "Commande copiée dans le presse-papiers." : "Copie échouée — sélectionnez la commande manuellement.");
       });
       return;
     }
-    announce(fallbackCopy(text) ? "Command copied to clipboard." : "Copy failed — select the command manually.");
+    announce(fallbackCopy(text) ? "Commande copiée dans le presse-papiers." : "Copie échouée — sélectionnez la commande manuellement.");
   });
+
+  var langToggle = document.getElementById("lang-toggle");
+  var langMenu = document.getElementById("lang-menu");
+  if (langToggle && langMenu) {
+    function closeMenu() {
+      langMenu.hidden = true;
+      langToggle.setAttribute("aria-expanded", "false");
+    }
+    langToggle.addEventListener("click", function (event) {
+      event.stopPropagation();
+      var open = langToggle.getAttribute("aria-expanded") === "true";
+      langMenu.hidden = open;
+      langToggle.setAttribute("aria-expanded", open ? "false" : "true");
+    });
+    document.addEventListener("click", function (event) {
+      if (!langMenu.hidden && !langMenu.contains(event.target)) closeMenu();
+    });
+    document.addEventListener("keydown", function (event) {
+      if (event.key === "Escape" && !langMenu.hidden) closeMenu();
+    });
+  }
 })();
