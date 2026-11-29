@@ -1,17 +1,23 @@
 import type { DetectionResult } from "@stremiox/detector";
 
-/** Local, offline-first marketplace model. No remote catalog is fetched in phase 11. */
+/** Marketplace schema shared by local catalogs and signed remote catalogs. */
 export const MARKETPLACE_SCHEMA_VERSION = 1;
+
+export const REMOTE_CATALOG_KIND = "stremiox-remote-catalog";
+export const REMOTE_CATALOG_SCHEMA_VERSION = 1;
+export const REMOTE_SIGNATURE_ALGORITHM = "ed25519";
 
 export type MarketplaceKind = "theme" | "extension";
 export type MarketplaceTrust = "local" | "community" | "verified";
+export type SourceTrust = Exclude<MarketplaceTrust, "local">;
 export type AuditDecision = "accepted" | "rejected" | "rolled-back" | "noop";
 export type AuditAction =
   | "install"
   | "update"
   | "remove"
   | "sources-add"
-  | "sources-remove";
+  | "sources-remove"
+  | "sources-refresh";
 
 export interface MarketplaceCompatibility {
   stremioShellRange: string;
@@ -23,6 +29,19 @@ export interface MarketplaceDependency {
   id: string;
   kind: MarketplaceKind;
   version: string | null;
+}
+
+/** Immutable provenance attached to every entry coming from a signed remote source. */
+export interface CatalogProvenance {
+  source: string;
+  url: string;
+  trust: SourceTrust;
+  keyIds: string[];
+  signatureCount: number;
+  priority: number;
+  catalogDigest: string;
+  catalogUpdatedAt: string;
+  fetchedAt: string;
 }
 
 export interface MarketplaceEntry {
@@ -49,6 +68,10 @@ export interface MarketplaceEntry {
   source: string | null;
   /** Explicit local directory; must resolve inside the marketplace packages tree. */
   localDirectory: string | null;
+  /** Remote-only: relative path -> HTTPS URL. Keys must match `integrity` exactly. */
+  files?: Record<string, string>;
+  /** Remote-only provenance. Present only after verified signature and policy checks. */
+  provenance?: CatalogProvenance;
 }
 
 export interface LocalCatalog {
@@ -63,12 +86,74 @@ export interface CatalogSource {
   url: string;
   enabled: boolean;
   addedAt: string;
+  /** Human-readable label for GUI display. */
+  label?: string | null;
+  homepage?: string | null;
+  /** Trust granted by the user to this source, never taken from the catalog itself. */
+  trust: SourceTrust;
+  /** keyId -> PEM-encoded Ed25519 public key. At least one key is required. */
+  publicKeys: Record<string, string>;
+  /** Number of distinct pinned keys that must sign a catalog. */
+  minSignatures: number;
+  /** Higher priority wins when several sources publish the same package version. */
+  priority: number;
 }
 
 export interface CatalogSourcesFile {
   version: 1;
   sources: CatalogSource[];
 }
+
+export interface RemoteCatalogSignature {
+  keyId: string;
+  algorithm: typeof REMOTE_SIGNATURE_ALGORITHM;
+  /** Lowercase hex Ed25519 signature over the canonical signed payload. */
+  value: string;
+}
+
+export interface RemoteCatalogEnvelope {
+  kind: typeof REMOTE_CATALOG_KIND;
+  schemaVersion: typeof REMOTE_CATALOG_SCHEMA_VERSION;
+  catalog: LocalCatalog;
+  signatures: RemoteCatalogSignature[];
+}
+
+export interface RemoteCatalogSnapshot {
+  version: 1;
+  source: string;
+  url: string;
+  envelopeDigest: string;
+  fetchedAt: string;
+  provenance: CatalogProvenance;
+  catalog: LocalCatalog;
+}
+
+export interface CatalogSnapshotsFile {
+  version: 1;
+  snapshots: RemoteCatalogSnapshot[];
+}
+
+export interface RemoteSignatureStatus {
+  keyId: string;
+  valid: boolean;
+  reason: string | null;
+}
+
+export interface RemoteCatalogVerification {
+  catalog: LocalCatalog;
+  envelopeDigest: string;
+  provenance: CatalogProvenance;
+  signatures: RemoteSignatureStatus[];
+}
+
+export interface MarketplaceFetchResponse {
+  status: number;
+  body: Uint8Array;
+  contentType?: string | null;
+}
+
+/** Injectable HTTPS fetcher. Production uses global fetch; tests use deterministic fixtures. */
+export type MarketplaceFetcher = (url: string) => Promise<MarketplaceFetchResponse>;
 
 /** Detector-shaped context persisted in marketplace installed.json. */
 export interface MarketplaceContext {
@@ -86,6 +171,10 @@ export interface InstalledPackageRecord {
   digest: string;
   packagePath: string;
   installedAt: string;
+  /** Present when the package came from a verified remote catalog. */
+  origin?: CatalogProvenance | null;
+  /** HTTPS file map used to materialize this package, when remote. */
+  files?: Record<string, string> | null;
 }
 
 export interface InstalledRegistry {
@@ -118,7 +207,14 @@ export interface ResolvedPackage {
   digest: string;
 }
 
-export interface MarketplaceCommonOptions {
+export interface MarketplaceFetchOptions {
+  /** Test seam; the default implementation is HTTPS-only. */
+  fetcher?: MarketplaceFetcher;
+  timeoutMs?: number;
+  maxBytes?: number;
+}
+
+export interface MarketplaceCommonOptions extends MarketplaceFetchOptions {
   env?: NodeJS.ProcessEnv;
   confirmed?: boolean;
   /** Explicit detector context override (shellVersion/uiBuild). */
@@ -145,9 +241,28 @@ export interface RemoveOptions extends MarketplaceCommonOptions {
   source?: string;
 }
 
-export interface BrowseOptions {
+export type CatalogScope = "all" | "local" | "remote";
+
+export interface BrowseOptions extends MarketplaceFetchOptions {
   env?: NodeJS.ProcessEnv;
   kind?: MarketplaceKind;
+  scope?: CatalogScope;
+  /** Restrict results to one registered source name. */
+  source?: string;
+}
+
+/** GUI-oriented aggregate view of local state, remote snapshots and installed packages. */
+export interface MarketplaceOverview {
+  generatedAt: string;
+  sources: Array<CatalogSource & { cachedAt: string | null; status: "cached" | "empty" }>;
+  entries: MarketplaceEntry[];
+  installed: InstalledRegistry["packages"];
+  counts: {
+    local: number;
+    remote: number;
+    themes: number;
+    extensions: number;
+  };
 }
 
 export interface InstalledStep {
@@ -208,9 +323,19 @@ export interface MarketplaceRemoveResult {
   digest: string;
 }
 
+export interface SourceRefreshOutcome {
+  source: string;
+  url: string;
+  status: "updated" | "unchanged" | "failed" | "disabled" | "invalid";
+  message: string;
+  signatureCount?: number;
+  catalogDigest?: string;
+}
+
 export interface SourcesRefreshResult {
   fetched: number;
   updated: number;
   offline: boolean;
   reason: string;
+  outcomes: SourceRefreshOutcome[];
 }

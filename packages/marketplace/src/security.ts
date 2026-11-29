@@ -61,7 +61,7 @@ export function assertSafeSourceUrl(value: string, label = "source URL"): string
     throw new MarketplaceValidationError(`${label} is not a valid absolute URL`);
   }
   if (parsed.protocol !== "https:") {
-    throw new MarketplaceValidationError(`${label} must use https; remote sources are never fetched in phase 11`);
+    throw new MarketplaceValidationError(`${label} must use https`);
   }
   if (parsed.username.length > 0 || parsed.password.length > 0) {
     throw new MarketplaceValidationError(`${label} must not contain credentials`);

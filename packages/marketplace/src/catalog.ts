@@ -1,40 +1,115 @@
 import { compareVersions, fail, ok, parseVersion, type OperationResult } from "@stremiox/core";
 import { MarketplaceValidationError } from "./errors.js";
+import { loadSnapshots } from "./remote.js";
 import {
   type BrowseOptions,
+  type CatalogScope,
+  type LocalCatalog,
   type MarketplaceEntry,
+  type MarketplaceOverview,
   type MarketplaceShowResult,
   type MarketplaceCommonOptions,
 } from "./types.js";
-import { loadCatalog, loadInstalled, validatePackage } from "./validation.js";
+import {
+  loadCatalog,
+  loadInstalled,
+  loadSources,
+  validatePackage,
+} from "./validation.js";
 
-function newest(candidates: readonly MarketplaceEntry[]): MarketplaceEntry {
-  return candidates.reduce((best, entry) => {
-    const left = parseVersion(entry.version);
-    const right = parseVersion(best.version);
-    return left && right && compareVersions(left, right) > 0 ? entry : best;
-  }, candidates[0] as MarketplaceEntry);
+function versionCompare(left: string, right: string): number {
+  const a = parseVersion(left);
+  const b = parseVersion(right);
+  if (a && b) return compareVersions(b, a);
+  return right.localeCompare(left);
 }
 
-/** Read-only catalog browsing with optional kind filtering. */
+function entryKey(entry: MarketplaceEntry): string {
+  return `${entry.kind}/${entry.id}@${entry.version}`;
+}
+
+function sortEntries(entries: readonly MarketplaceEntry[]): MarketplaceEntry[] {
+  return [...entries].sort((left, right) =>
+    left.kind.localeCompare(right.kind) ||
+    left.id.localeCompare(right.id) ||
+    versionCompare(left.version, right.version),
+  );
+}
+
+export interface EffectiveCatalogOptions {
+  env?: NodeJS.ProcessEnv;
+  scope?: CatalogScope;
+  source?: string;
+}
+
+/**
+ * Builds the read model used by every catalog-facing API. Local entries are
+ * always available; verified snapshots are merged by priority without ever
+ * rewriting `catalogs/local.json`.
+ */
+export async function loadEffectiveCatalog(
+  options: EffectiveCatalogOptions = {},
+): Promise<LocalCatalog> {
+  const env = options.env ?? process.env;
+  const scope = options.scope ?? "all";
+  const [local, snapshots, sources] = await Promise.all([
+    loadCatalog(env),
+    loadSnapshots(env),
+    loadSources(env),
+  ]);
+  if (scope === "local" || options.source === "local") return local;
+
+  const activeSources = new Set(sources.sources.filter((source) => source.enabled).map((source) => source.name));
+  const candidates = new Map<string, { entry: MarketplaceEntry; rank: number; order: number }>();
+  let order = 0;
+  if (scope !== "remote") {
+    for (const entry of local.entries) {
+      candidates.set(entryKey(entry), { entry, rank: 0, order: order += 1 });
+    }
+  }
+  const selected = snapshots.snapshots
+    .filter((snapshot) => activeSources.has(snapshot.source))
+    .filter((snapshot) => options.source === undefined || snapshot.source === options.source)
+    .sort((left, right) =>
+      left.provenance.priority - right.provenance.priority ||
+      left.source.localeCompare(right.source),
+    );
+  for (const snapshot of selected) {
+    for (const entry of snapshot.catalog.entries) {
+      const key = entryKey(entry);
+      const previous = candidates.get(key);
+      const rank = snapshot.provenance.priority;
+      if (previous === undefined || rank >= previous.rank) {
+        candidates.set(key, { entry, rank, order: order += 1 });
+      }
+    }
+  }
+  return {
+    version: local.version,
+    name: scope === "remote" ? "Verified remote catalogs" : "StremioX marketplace",
+    updatedAt: local.updatedAt,
+    entries: sortEntries([...candidates.values()].map((item) => item.entry)),
+  };
+}
+
+function newest(candidates: readonly MarketplaceEntry[]): MarketplaceEntry {
+  return candidates.reduce<MarketplaceEntry>(
+    (best, entry) => (versionCompare(entry.version, best.version) > 0 ? entry : best),
+    candidates[0] as MarketplaceEntry,
+  );
+}
+
+/** Read-only catalog browsing with kind, scope and source filtering. */
 export async function browseCatalog(
   options: BrowseOptions = {},
 ): Promise<OperationResult<MarketplaceEntry[]>> {
   try {
-    const catalog = await loadCatalog(options.env ?? process.env);
+    const catalog = await loadEffectiveCatalog(options);
     const entries = catalog.entries
       .filter((entry) => options.kind === undefined || entry.kind === options.kind)
-      .sort((left, right) =>
-        left.kind.localeCompare(right.kind) ||
-        left.id.localeCompare(right.id) ||
-        (() => {
-          const leftVersion = parseVersion(left.version);
-          const rightVersion = parseVersion(right.version);
-          return leftVersion && rightVersion
-            ? compareVersions(rightVersion, leftVersion)
-            : right.version.localeCompare(left.version);
-        })(),
-      );
+      .filter((entry) => options.source === undefined ||
+        options.source === "local" ||
+        entry.provenance?.source === options.source);
     return ok(entries, `${entries.length} catalog package(s)`);
   } catch (error) {
     return fail(
@@ -44,14 +119,21 @@ export async function browseCatalog(
   }
 }
 
-/** Full metadata for one catalog entry; screenshots are resolved to local files only. */
+/** Full metadata for one catalog entry; screenshots are resolved to materialized local files. */
 export async function showPackage(
   id: string,
-  options: MarketplaceCommonOptions = {},
+  options: MarketplaceCommonOptions & EffectiveCatalogOptions = {},
 ): Promise<OperationResult<MarketplaceShowResult>> {
   const env = options.env ?? process.env;
   try {
-    const [catalog, installed] = await Promise.all([loadCatalog(env), loadInstalled(env)]);
+    const [catalog, installed] = await Promise.all([
+      loadEffectiveCatalog({
+        env,
+        ...(options.scope === undefined ? {} : { scope: options.scope }),
+        ...(options.source === undefined ? {} : { source: options.source }),
+      }),
+      loadInstalled(env),
+    ]);
     const candidates = catalog.entries.filter((entry) => entry.id === id);
     if (candidates.length === 0) return fail("cancelled", `No catalog entry found for id '${id}'`);
     const target = newest(candidates);
@@ -103,6 +185,44 @@ export async function showPackage(
       compatibilityIssues: resolved.compatibilityIssues,
       digest: resolved.digest,
     }, `${target.kind}/${id}@${target.version}`);
+  } catch (error) {
+    return fail(
+      error instanceof MarketplaceValidationError ? "incompatible" : "error",
+      error instanceof Error ? error.message : String(error),
+    );
+  }
+}
+
+/** GUI-shaped read model: catalog, provenance, source cache state and installed state. */
+export async function getMarketplaceOverview(
+  options: EffectiveCatalogOptions = {},
+): Promise<OperationResult<MarketplaceOverview>> {
+  try {
+    const env = options.env ?? process.env;
+    const [catalog, installed, sources, snapshots] = await Promise.all([
+      loadEffectiveCatalog(options),
+      loadInstalled(env),
+      loadSources(env),
+      loadSnapshots(env),
+    ]);
+    const cached = new Map(snapshots.snapshots.map((item) => [item.source, item.fetchedAt]));
+    const entries = sortEntries(catalog.entries);
+    return ok({
+      generatedAt: new Date().toISOString(),
+      sources: sources.sources.map((source) => ({
+        ...source,
+        cachedAt: cached.get(source.name) ?? null,
+        status: cached.has(source.name) ? "cached" : "empty",
+      })),
+      entries,
+      installed: installed.packages,
+      counts: {
+        local: entries.filter((entry) => entry.provenance === undefined).length,
+        remote: entries.filter((entry) => entry.provenance !== undefined).length,
+        themes: entries.filter((entry) => entry.kind === "theme").length,
+        extensions: entries.filter((entry) => entry.kind === "extension").length,
+      },
+    }, `${entries.length} package(s) across ${sources.sources.length} source(s)`);
   } catch (error) {
     return fail(
       error instanceof MarketplaceValidationError ? "incompatible" : "error",

@@ -18,6 +18,10 @@
     "validate:webui": "node tools/validate-webui.mjs",
     "prevalidate:overlay": "pnpm build",
     "validate:overlay": "node tools/validate-overlay.mjs",
+    "catalog:key": "node tools/generate-catalog-key.mjs",
+    "catalog:sign": "node tools/sign-catalog.mjs",
+    "prevalidate:catalog": "pnpm build",
+    "validate:catalog": "node tools/verify-catalog.mjs",
     "prerelease:pack": "pnpm build",
     "release:pack": "node tools/build-release.mjs"
   },

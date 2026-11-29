@@ -14,6 +14,10 @@ export function getSourcesPath(env: NodeJS.ProcessEnv = process.env): string {
   return path.join(getMarketplaceHome(env), "catalogs", "sources.json");
 }
 
+export function getRemoteSnapshotsPath(env: NodeJS.ProcessEnv = process.env): string {
+  return path.join(getMarketplaceHome(env), "catalogs", "remote-snapshots.json");
+}
+
 export function getInstalledPath(env: NodeJS.ProcessEnv = process.env): string {
   return path.join(getMarketplaceHome(env), "installed.json");
 }

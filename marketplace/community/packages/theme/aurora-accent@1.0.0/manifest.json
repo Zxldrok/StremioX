@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "id": "aurora-accent",
+  "name": "Aurora Accent",
+  "version": "1.0.0",
+  "author": "StremioX Community",
+  "description": "A restrained violet accent for the official Stremio interface.",
+  "stremioShellRange": ">=4.4.0 <=4.5.0",
+  "stremioUiBuild": null,
+  "files": {
+    "css": [
+      "theme.css"
+    ],
+    "assets": []
+  },
+  "requires": [],
+  "integrity": {
+    "theme.css": "f55f81c5c6bea1aceb3f4a4da0c6b37415daa52fbff96ac6b5417401ab71a3a6"
+  }
+}

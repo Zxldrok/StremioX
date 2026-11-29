@@ -2,7 +2,7 @@
 
 Customization toolkit for the **official Stremio Desktop application on Windows**.
 
-> Phases 3–12a are complete: foundations, detection, backup/restore, `--webui-url` runtime validation, reversible launcher/shortcut patch strategies, a local UI overlay with asset cache and loopback proxy, version-aware CSS themes, sandboxed local extensions, a local/offline marketplace, and a one-command installer with a global `stremiox` command. The marketplace is still local/offline only; `doctor` and applied self-update are **not implemented**. Only commands explicitly marked implemented below are safe to use.
+> Phases 3–13 are complete: foundations, detection, backup/restore, `--webui-url` runtime validation, reversible launcher/shortcut patch strategies, a local UI overlay with asset cache and loopback proxy, version-aware CSS themes, sandboxed local extensions, a signed multi-source marketplace, and a one-command installer with a global `stremiox` command. `doctor`, applied self-update, and the in-overlay management panel are **not implemented**. Only commands explicitly marked implemented below are safe to use.
 
 ## Install in one command (Windows)
 
@@ -30,7 +30,7 @@ The installer detects Stremio, downloads a verified release, installs a portable
 - The proxy reaches that server through the loopback alias `127.0.0.2` and verifies it before forwarding traffic.
 - No Stremio ASAR entrypoint was found in the installed application.
 
-See `docs/PHASE1_ANALYSIS.md` for evidence, `docs/PHASE2_ARCHITECTURE.md` for the proposed module layout, `docs/PHASE8_LOCAL_UI_OVERLAY.md` for overlay design and validation evidence, `docs/PHASE9_THEMES.md` for themes, `docs/PHASE10_EXTENSIONS.md` for the sandboxed extension system, `docs/PHASE11_MARKETPLACE.md` for the local marketplace, and `docs/PHASE12_INSTALLER.md` for distribution. `docs/STATUS.md` records the currently verified commands and evidence.
+See `docs/PHASE1_ANALYSIS.md` for evidence, `docs/PHASE2_ARCHITECTURE.md` for the proposed module layout, `docs/PHASE8_LOCAL_UI_OVERLAY.md` for overlay design and validation evidence, `docs/PHASE9_THEMES.md` for themes, `docs/PHASE10_EXTENSIONS.md` for the sandboxed extension system, `docs/PHASE11_MARKETPLACE.md` for the local marketplace foundation, `docs/PHASE12_INSTALLER.md` for distribution, and `docs/PHASE13_REMOTE_MARKETPLACE.md` for signed sources. `docs/STATUS.md` records the currently verified commands and evidence.
 
 ## Requirements
 
@@ -56,6 +56,12 @@ pnpm validate:webui
 pnpm validate:overlay
 ```
 
+Validate the bundled signed community catalog and its published package bytes:
+
+```powershell
+pnpm validate:catalog
+```
+
 Run the CLI skeleton:
 
 ```powershell
@@ -79,7 +85,7 @@ pnpm cli -- --help
 | `overlay serve` | Internal (foreground server used by `start`) |
 | `themes list\|install\|enable\|disable\|uninstall` | Implemented (CSS themes only) |
 | `extensions list\|install\|enable\|disable\|uninstall` | Implemented (local sandboxed extensions) |
-| `marketplace browse\|show\|install\|update\|remove\|sources` | Implemented (local/offline catalog only; alias `market`) |
+| `marketplace browse\|show\|overview\|install\|update\|remove\|sources` | Implemented (local catalog plus signed cached sources; alias `market`) |
 
 Do not rely on any command marked **Planned**.
 
@@ -126,21 +132,29 @@ pnpm cli -- extensions uninstall badge-note --confirm
 
 See `docs/PHASE10_EXTENSIONS.md` for the permission model, sandbox details, and validation evidence.
 
-## Marketplace (local/offline)
+## Marketplace (local catalog and signed sources)
 
-The marketplace reads a local catalog under `%APPDATA%\StremioX\marketplace`. It never downloads a URL: `sources refresh` is an explicit offline no-op, and remote sources are recorded as metadata only. Every package must declare complete SHA-256 integrity hashes; installation verifies them and then delegates to the same theme/extension installers used by the CLI. Mutations require `--confirm` and write an append-only JSONL audit log.
+The marketplace reads an authoritative local catalog under `%APPDATA%\StremioX\marketplace` and can merge signed catalogs from independently registered HTTPS sources. `catalogs/local.json` is never overwritten by remote data. A source's Ed25519 public keys, minimum signature count, trust and priority are pinned locally in `catalogs/sources.json`; a catalog cannot grant itself `verified` trust. `sources refresh` is the only command that fetches catalog documents; install/update may download package bytes from a cached entry's verified `files` map. Browsing and showing use the last verified cached snapshots; a failed or malicious source cannot replace them, and the local catalog stays available offline.
+
+Every package must declare complete SHA-256 integrity hashes. Remote entries also publish a `files` map of relative paths to HTTPS URLs; those bytes are verified before staging and commit. Installation and removal still delegate to the same theme/extension APIs used by the CLI. Mutations require `--confirm` and write an append-only JSONL audit log. `marketplace overview` returns a GUI-shaped read model containing sources, cache status, merged entries, installed records and counts; the CLI is only a consumer of that API.
 
 ```powershell
-pnpm cli -- marketplace browse --json
-pnpm cli -- marketplace show violet-accent --json
+pnpm cli -- marketplace sources add-default --confirm --json
+pnpm cli -- marketplace sources add community-mirror https://example.invalid/catalog.json --key-id mirror-2026 --public-key @mirror.pub.pem --trust community --priority 5 --confirm --json
+pnpm cli -- marketplace sources refresh --json
 pnpm cli -- marketplace sources list --json
+pnpm cli -- marketplace overview --json
+pnpm cli -- marketplace browse --scope all --json
+pnpm cli -- marketplace browse --scope remote --source community --json
+pnpm cli -- marketplace show violet-accent --json
 pnpm cli -- marketplace install violet-accent --confirm --shell-version 4.4.181 --ui-build d81e11 --json
+pnpm cli -- marketplace install aurora-accent --source community --confirm --shell-version 4.4.181 --ui-build d81e11 --json
 pnpm cli -- marketplace update violet-accent --check --json
-pnpm cli -- marketplace update violet-accent --confirm --json
+pnpm cli -- marketplace update aurora-accent --source community --confirm --json
 pnpm cli -- marketplace remove violet-accent --confirm --json
 ```
 
-`market` is an alias for `marketplace`. `update --check` is read-only; the applied `update` keeps the old package in `.trash` and rolls back on failure. Signed remote catalogs are not implemented. See `docs/PHASE11_MARKETPLACE.md`.
+Replace the example source URL and key file above with a publisher's real values. `market` is an alias for `marketplace`. Without `--source`, install and update stay on the local catalog; `--scope` filters browse/show/overview to `all`, `local` or `remote`. `update --check` is read-only; the applied `update` keeps the old package in `.trash` and rolls back on failure. The bundled `community` source is signed from this repository and can be added with `sources add-default`. No in-overlay management panel is implemented. See `docs/PHASE11_MARKETPLACE.md` for the local foundation and `docs/PHASE13_REMOTE_MARKETPLACE.md` for signed sources.
 
 ## Safety
 
@@ -158,9 +172,10 @@ StremioX must create and verify a backup before any mutation. The detector reads
 8. Local UI overlay, asset cache, and loopback proxy — implemented.
 9. Themes — implemented.
 10. Sandboxed local extensions — implemented.
-11. Local/offline marketplace — implemented.
+11. Local/offline marketplace foundation — implemented.
 12. One-command installer, global command, top-level install/uninstall/update check — implemented.
-13. `doctor`, applied self-update, signed remote marketplace, in-overlay management panel — planned.
+13. Signed multi-source marketplace with provenance, integrity checks and GUI-shaped overview API — implemented.
+14. `doctor`, applied self-update, in-overlay management panel — planned.
 
 ## License
 

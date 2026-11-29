@@ -7,6 +7,7 @@ import {
   getAuditLogPath,
   getCatalogPath,
   getInstalledPath,
+  getRemoteSnapshotsPath,
   getSourcesPath,
 } from "./paths.js";
 import {
@@ -14,6 +15,7 @@ import {
   type AuditAction,
   type AuditDecision,
   type AuditEntry,
+  type CatalogSnapshotsFile,
   type CatalogSourcesFile,
   type InstalledRegistry,
   type LocalCatalog,
@@ -42,6 +44,13 @@ export async function writeInstalled(
   env: NodeJS.ProcessEnv = process.env,
 ): Promise<void> {
   await atomicWriteJson(getInstalledPath(env), registry);
+}
+
+export async function writeSnapshots(
+  snapshots: CatalogSnapshotsFile,
+  env: NodeJS.ProcessEnv = process.env,
+): Promise<void> {
+  await atomicWriteJson(getRemoteSnapshotsPath(env), snapshots);
 }
 
 /** Append-only JSONL; existing entries are never rewritten. */

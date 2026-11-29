@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
-import { readTextFile } from "@stremiox/core";
-import path from "node:path";
+import { generateKeyPairSync } from "node:crypto";
 import test from "node:test";
 import {
   browseCatalog,
@@ -99,42 +98,61 @@ test("browse filters by kind and show resolves local screenshots", async () => {
   }
 });
 
-test("sources are offline-only: add requires https and confirm, refresh performs no fetch", async () => {
+test("sources require https, a pinned Ed25519 key and confirmation before recording", async () => {
   const root = await makeRoot("stremiox-market-sources-");
   const env = envFor(root);
   try {
-    const { addSource, listSources, refreshSources, removeSource } = await import("../src/index.js");
-    const unconfirmed = await addSource("primary", "https://example.invalid/catalog.json", { env });
+    const { addSource, listSources, removeSource } = await import("../src/index.js");
+    const pair = generateKeyPairSync("ed25519", {
+      publicKeyEncoding: { type: "spki", format: "pem" },
+      privateKeyEncoding: { type: "pkcs8", format: "pem" },
+    });
+
+    const unconfirmed = await addSource("primary", "https://example.invalid/catalog.json", {
+      env,
+      keyId: "primary-2026",
+      publicKey: pair.publicKey,
+    });
     assert.equal(unconfirmed.status, "cancelled");
 
-    const added = await addSource("primary", "https://example.invalid/catalog.json", {
+    const missingKey = await addSource("primary", "https://example.invalid/catalog.json", {
       env,
       confirmed: true,
     });
-    assert.equal(added.status, "ok");
-    assert.equal(added.data?.url, "https://example.invalid/catalog.json");
+    assert.equal(missingKey.status, "incompatible");
+    assert.match(missingKey.message, /pinned Ed25519 public key/);
 
     const rejectedHttp = await addSource("insecure", "http://127.0.0.1:8080/catalog.json", {
       env,
       confirmed: true,
+      keyId: "primary-2026",
+      publicKey: pair.publicKey,
     });
     assert.equal(rejectedHttp.status, "incompatible");
     const rejectedCredentials = await addSource("bad", "https://user:pass@example.invalid/x", {
       env,
       confirmed: true,
+      keyId: "primary-2026",
+      publicKey: pair.publicKey,
     });
     assert.equal(rejectedCredentials.status, "incompatible");
 
+    const added = await addSource("primary", "https://example.invalid/catalog.json", {
+      env,
+      confirmed: true,
+      keyId: "primary-2026",
+      publicKey: pair.publicKey,
+      trust: "verified",
+      priority: 7,
+    });
+    assert.equal(added.status, "ok");
+    assert.equal(added.data?.url, "https://example.invalid/catalog.json");
+    assert.equal(added.data?.trust, "verified");
+    assert.equal(added.data?.priority, 7);
+    assert.deepEqual(Object.keys(added.data?.publicKeys ?? {}), ["primary-2026"]);
+
     const listed = await listSources(env);
     assert.deepEqual(listed.data?.map((source) => source.name), ["primary"]);
-
-    const beforeRefresh = await readTextFile(requireAuditPath(env));
-    const refreshed = await refreshSources(env);
-    assert.equal(refreshed.status, "ok");
-    assert.equal(refreshed.data?.fetched, 0);
-    assert.equal(refreshed.data?.updated, 0);
-    assert.equal(refreshed.data?.offline, true);
-    assert.equal(await readTextFile(requireAuditPath(env)), beforeRefresh, "refresh must not append audit entries");
 
     const removed = await removeSource("primary", { env, confirmed: true });
     assert.equal(removed.status, "ok");
@@ -143,11 +161,6 @@ test("sources are offline-only: add requires https and confirm, refresh performs
     await cleanup(root);
   }
 });
-
-function requireAuditPath(env: NodeJS.ProcessEnv): string {
-  // Local helper keeps the sources test focused on observable offline behavior.
-  return path.join(env.APPDATA ?? "", "StremioX", "marketplace", "audit-log.jsonl");
-}
 
 test("audit entries are append-only JSONL with source, digest and decision", async () => {
   const root = await makeRoot("stremiox-market-audit-");

@@ -44,20 +44,23 @@ Last updated: 2026-11-29
 | Hardened backup/restore and patching | Managed-target allowlist, link/junction/hardlink rejection, hash and process re-checks before each write, non-Windows fail-closed, conservative version range; focused tests pass in `backup`, `patcher`, `detector`, and `core` |
 | Hardened overlay proxy/daemon/assets | Token on every `/stremiox/*` control/injection endpoint, header allowlist, request/response timeouts, host+port self-loop guard, PID/orphan handling, HTTPS-only cache with quota/single-flight; 13 overlay tests pass |
 | Hardened theme/extension packages | Safe install paths, degraded composition, CSS network-URL sanitization, integrity helpers, opaque-origin + nonce + `MessagePort` sandbox; 9 theme and 12 extension tests pass |
-| Local marketplace (`@stremiox/marketplace`) | 15 tests (14 pass, 1 Windows symlink skip); isolated CLI smoke verified browse/show/sources/install/update `--check`/applied update/remove |
+| Local marketplace foundation (`@stremiox/marketplace`) | 19 marketplace tests (18 pass, 1 Windows symlink skip); isolated CLI smoke verified browse/show/sources/install/update `--check`/applied update/remove |
 | MIT license and Windows CI | `LICENSE` added; `.github/workflows/ci.yml` runs install/build/typecheck/test on `windows-latest` |
 | Release packaging | `pnpm release:pack` produced a 325-entry ZIP with SHA-256 sidecar; extracted entrypoint returned `0.1.0` |
 | One-command installer and global shim | `install.ps1` verified with an isolated release ZIP and `APPDATA`/`LOCALAPPDATA`; SHA-256 verified, shim created, `stremiox --version` returned `0.1.0` |
 | Installer uninstall | `install.ps1 -Uninstall` removed the isolated shim and install directory, keeping StremioX state by default |
 | CLI `install` / `uninstall` / `update --check` | `install --strategy managed-launcher --no-overlay --confirm` and `uninstall --confirm` verified with isolated state; `update --check --json` verified with an injected release endpoint; 3 new CLI unit tests pass |
+| Signed multi-source marketplace | Ed25519 key pinning, signature threshold, wrong-key/tamper rejection, priority merge, local fallback, source removal, local-only defaults, and remote install/update provenance verified by `pnpm --filter @stremiox/marketplace test` |
+| GUI-shaped marketplace overview API | `marketplace overview --json` verified in isolated CLI smoke; source cache status, entries, installed records and counts returned without a network fetch |
+| Bundled signed community catalog | `pnpm validate:catalog` verified signature `community-2026`, entry `theme/aurora-accent@1.0.0`, published file hashes and manifest; envelope digest `d8c8b1db662948ded443f3e674c43a343f84dde72af79ce27060f7a4f154cf1e` |
+| Phase 13 CLI surface | `--help`, `sources add-default --confirm --json`, `sources list --json`, `overview --json` and `browse --scope local --json` verified with isolated environment variables |
 
-Current totals after all phases: `pnpm test` → **88 tests, 85 passed, 3 skipped** (core 5, detector 9, themes 9, extensions 12, backup 14, marketplace 15, overlay 13, patcher 8, cli 3). All three skips are Windows `EPERM` on file-symlink creation in tests; junction/hardlink cases are covered and rejected.
+Current totals after all phases: `pnpm test` → **92 tests, 89 passed, 3 skipped** (core 5, detector 9, themes 9, extensions 12, backup 14, marketplace 19, overlay 13, patcher 8, cli 3). All three skips are Windows `EPERM` on file-symlink creation in tests; junction/hardlink cases are covered and rejected.
 
 ## Not implemented
 
 - `doctor`
 - Applied self-update (re-run `install.ps1` instead)
-- Signed remote marketplace catalogs, remote fetching, or trust verification (`trust` is metadata only)
 - In-overlay management panel
 - Any mutation of Stremio installation files
 
@@ -82,7 +85,10 @@ Current totals after all phases: `pnpm test` → **88 tests, 85 passed, 3 skippe
 - Overlay source URLs are HTTPS-only by default, redirects are not followed, and cached assets are byte/quota limited, hash-verified, and single-flight.
 - Theme/extension install rejects symlinks, junctions, and hardlinks; a single invalid enabled package is skipped without dropping the other packages' CSS/JS. Composed CSS neutralizes `@import` and network `url()` values.
 - Extension frames require `event.origin === "null"`, a per-frame nonce, an exact `event.source`, and a transferred `MessagePort`; they are destroyed on any navigation or protocol violation.
-- The marketplace never fetches a URL, requires complete SHA-256 hashes for every catalog package, records accepted/rejected/rolled-back decisions in an append-only JSONL audit log, and delegates installation/removal to the existing theme/extension APIs.
+- The marketplace fetches catalog documents only on explicit `sources refresh` (HTTPS-only, redirect-revalidated, timeout and byte limited); browsing uses verified cached snapshots and `catalogs/local.json` remains authoritative. Install/update may download package bytes from a cached entry's verified `files` map. Every package requires complete SHA-256 hashes, remote bytes are verified before staging and commit, decisions are appended to an append-only JSONL audit log, and installation/removal is delegated to the existing theme/extension APIs.
+- Remote trust is pinned locally in `catalogs/sources.json`; catalogs cannot self-declare `verified`, and a signature threshold of distinct pinned Ed25519 keys is enforced.
+- A failed refresh leaves cached snapshots unchanged. Removing or disabling a source removes its catalog from the effective view; source removal purges its cached snapshot. Default install/update remain local-only unless `--source` is supplied.
+- Phase 13 CLI smoke tests used isolated environment variables and did not contact a catalog URL; deterministic marketplace tests inject a fetcher.
 
 ## Commands used for verification
 
@@ -124,9 +130,10 @@ node tools\smoke-marketplace.mjs
 node --import tsx packages\cli\src\index.ts marketplace browse --json
 node --import tsx packages\cli\src\index.ts marketplace show violet-accent --json
 node --import tsx packages\cli\src\index.ts marketplace sources list --json
-node --import tsx packages\cli\src\index.ts marketplace sources add local https://example.invalid/catalog.json --confirm --json
-node --import tsx packages\cli\src\index.ts marketplace sources refresh --json
-node --import tsx packages\cli\src\index.ts marketplace sources remove local --confirm --json
+node --import tsx packages\cli\src\index.ts marketplace sources add-default --confirm --json
+node --import tsx packages\cli\src\index.ts marketplace sources list --json
+node --import tsx packages\cli\src\index.ts marketplace overview --json
+node --import tsx packages\cli\src\index.ts marketplace browse --scope local --json
 node --import tsx packages\cli\src\index.ts marketplace install violet-accent --confirm --shell-version 4.4.181 --ui-build d81e11 --json
 node --import tsx packages\cli\src\index.ts marketplace update violet-accent --check --json
 node --import tsx packages\cli\src\index.ts marketplace update violet-accent --confirm --json
@@ -137,6 +144,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File install.ps1 -Uninstall
 node --import tsx packages\cli\src\index.ts install --strategy managed-launcher --no-overlay --confirm --json
 node --import tsx packages\cli\src\index.ts uninstall --confirm --json
 node --import tsx packages\cli\src\index.ts update --check --json
+pnpm validate:catalog
 ```
 
 All CLI smoke commands used a temporary `APPDATA` / `LOCALAPPDATA` / `USERPROFILE` / `TEMP` / `TMP`. `tools/smoke-marketplace.mjs` creates the local fixture inside that isolated root before the marketplace commands run.

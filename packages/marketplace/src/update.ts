@@ -8,8 +8,10 @@ import {
 } from "@stremiox/core";
 import { installExtension, uninstallExtension } from "@stremiox/extensions";
 import { installTheme, uninstallTheme } from "@stremiox/themes";
+import { loadEffectiveCatalog } from "./catalog.js";
 import { buildInstallPlan } from "./dependencies.js";
 import { failureStatus, performInstall, recordRejection } from "./install.js";
+import { preparePackageFiles } from "./remote.js";
 import { appendAudit, createAuditEntry, resolveCompatibilityContext, writeInstalled } from "./state.js";
 import {
   type MarketplaceContext,
@@ -17,7 +19,7 @@ import {
   type MarketplaceUpdateResult,
   type UpdateOptions,
 } from "./types.js";
-import { entryDigest, loadCatalog, loadInstalled } from "./validation.js";
+import { entryDigest, loadInstalled } from "./validation.js";
 
 function asMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
@@ -30,16 +32,28 @@ export async function checkForUpdate(
 ): Promise<OperationResult<MarketplaceUpdateInfo>> {
   const env = options.env ?? process.env;
   try {
-    const [installed, catalog] = await Promise.all([loadInstalled(env), loadCatalog(env)]);
+    const [installed, catalog] = await Promise.all([
+      loadInstalled(env),
+      loadEffectiveCatalog({
+        env,
+        ...(options.source === undefined || options.source === "local"
+          ? { scope: "local" as const }
+          : { source: options.source }),
+      }),
+    ]);
     const record = installed.packages.find((item) => item.id === id);
     if (!record) return fail("cancelled", `${id} is not installed`);
 
-    const candidates = catalog.entries.filter(
+    const allCandidates = catalog.entries.filter(
       (entry) => entry.id === id && entry.kind === record.kind,
     );
-    if (candidates.length === 0) {
+    if (allCandidates.length === 0) {
       return fail("cancelled", `No catalog entry found for installed ${record.kind} '${id}'`);
     }
+    const sourced = options.source === undefined || options.source === "local"
+      ? allCandidates
+      : allCandidates.filter((entry) => entry.provenance?.source === options.source);
+    const candidates = sourced.length > 0 ? sourced : allCandidates;
     let target = candidates[0] as (typeof candidates)[number];
     if (options.version !== undefined) {
       if (!parseVersion(options.version)) return fail("incompatible", `Invalid version: ${options.version}`);
@@ -166,16 +180,24 @@ export async function updateFromCatalog(
     }
 
     const [catalog, installed, context] = await Promise.all([
-      loadCatalog(env),
+      loadEffectiveCatalog({
+        env,
+        ...(source === "local" ? { scope: "local" as const } : { source }),
+      }),
       loadInstalled(env),
       resolveCompatibilityContext(options, true),
     ]);
-    const target = catalog.entries.find(
+    const targets = catalog.entries.filter(
       (entry) =>
         entry.id === id &&
         entry.kind === info.kind &&
         entry.version === info.availableVersion,
     );
+    const target = targets.find((entry) =>
+      source === "local"
+        ? entry.provenance === undefined
+        : entry.provenance?.source === source,
+    ) ?? targets[0];
     if (!target) {
       await recordRejection("update", { env, source }, {
         id,
@@ -186,7 +208,8 @@ export async function updateFromCatalog(
       return fail("cancelled", `Catalog entry ${id}@${info.availableVersion} is missing`);
     }
 
-    // Validate the new package and all dependencies before touching installed state.
+    // Materialize and verify signed remote bytes, then validate before touching installed state.
+    await preparePackageFiles(catalog, target, { ...options, env });
     const plan = await buildInstallPlan(catalog, target, context, installed, env);
     const originalInstalled = installed;
     const removed = await uninstallCurrent(id, env);

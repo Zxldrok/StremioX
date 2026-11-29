@@ -9,7 +9,9 @@ import {
 import { installExtension, uninstallExtension, type ExtensionInstallResult } from "@stremiox/extensions";
 import { installTheme, uninstallTheme, type ThemeInstallResult } from "@stremiox/themes";
 import { buildInstallPlan } from "./dependencies.js";
+import { loadEffectiveCatalog } from "./catalog.js";
 import { MarketplaceValidationError } from "./errors.js";
+import { preparePackageFiles } from "./remote.js";
 import { appendAudit, createAuditEntry, resolveCompatibilityContext, writeInstalled } from "./state.js";
 import {
   type AuditAction,
@@ -20,7 +22,7 @@ import {
   type MarketplaceInstallResult,
   type ResolvedPackage,
 } from "./types.js";
-import { entryDigest, loadCatalog, loadInstalled } from "./validation.js";
+import { entryDigest, loadInstalled } from "./validation.js";
 
 type PackageInstallResult = ThemeInstallResult | ExtensionInstallResult;
 
@@ -94,6 +96,8 @@ function recordFor(
     digest: resolved.digest,
     packagePath: resolved.root,
     installedAt: new Date().toISOString(),
+    ...(resolved.entry.provenance === undefined ? {} : { origin: resolved.entry.provenance }),
+    ...(resolved.entry.files === undefined ? {} : { files: resolved.entry.files }),
   };
 }
 
@@ -181,9 +185,12 @@ export async function installFromCatalog(
       return fail("cancelled", "Marketplace install requires --confirm");
     }
 
-    const catalog = await loadCatalog(env);
-    const candidates = catalog.entries.filter((entry) => entry.id === id);
-    if (candidates.length === 0) {
+    const catalog = await loadEffectiveCatalog({
+      env,
+      ...(source === "local" ? { scope: "local" as const } : { source }),
+    });
+    const allCandidates = catalog.entries.filter((entry) => entry.id === id);
+    if (allCandidates.length === 0) {
       await recordRejection("install", { env, source }, {
         id,
         digest: fallbackDigest,
@@ -191,6 +198,10 @@ export async function installFromCatalog(
       });
       return fail("cancelled", `No catalog entry found for id '${id}'`);
     }
+    const sourced = source === "local"
+      ? allCandidates
+      : allCandidates.filter((entry) => entry.provenance?.source === source);
+    const candidates = sourced.length > 0 ? sourced : allCandidates;
 
     let target = candidates[0] as (typeof candidates)[number];
     if (options.version !== undefined) {
@@ -203,7 +214,7 @@ export async function installFromCatalog(
           id,
           kind: target.kind,
           digest: fallbackDigest,
-          reason: `version ${options.version} is not in the local catalog`,
+          reason: `version ${options.version} is not available in the selected catalog`,
         });
         return fail("cancelled", `Version ${options.version} is not available for '${id}'`);
       }
@@ -253,6 +264,7 @@ export async function installFromCatalog(
     }
 
     const context = await resolveCompatibilityContext(options, true);
+    await preparePackageFiles(catalog, target, { ...options, env });
     const plan = await buildInstallPlan(catalog, target, context, installed, env);
     const performed = await performInstall(plan.plans, options, context, installed);
     if (performed.status !== "ok") {

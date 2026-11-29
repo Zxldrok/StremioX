@@ -10,13 +10,21 @@ import {
   parseThemeManifest,
 } from "@stremiox/themes";
 import { lstat } from "node:fs/promises";
+import { canonicalJson } from "./canonical.js";
+import { normalizeKeyId, normalizePublicKeys } from "./keys.js";
 import path from "node:path";
 import { hashText } from "@stremiox/core";
 import { MarketplaceValidationError } from "./errors.js";
 import { getCatalogPath, getInstalledPath, getSourcesPath } from "./paths.js";
-import { resolveEntryRoot, assertSafeRelativePath, normalizeIntegrityHash } from "./security.js";
+import {
+  assertSafeRelativePath,
+  assertSafeSourceUrl,
+  normalizeIntegrityHash,
+  resolveEntryRoot,
+} from "./security.js";
 import {
   MARKETPLACE_SCHEMA_VERSION,
+  type CatalogProvenance,
   type CatalogSource,
   type CatalogSourcesFile,
   type InstalledPackageRecord,
@@ -29,6 +37,7 @@ import {
   type MarketplaceKind,
   type MarketplaceTrust,
   type ResolvedPackage,
+  type SourceTrust,
 } from "./types.js";
 
 const TRUST_LEVELS: readonly MarketplaceTrust[] = ["local", "community", "verified"];
@@ -78,6 +87,63 @@ function isSafeId(kind: MarketplaceKind, id: string): boolean {
 function assertSafeId(kind: MarketplaceKind, id: string, label: string): string {
   if (!isSafeId(kind, id)) throw new MarketplaceValidationError(`${label} is not a safe ${kind} id`);
   return id;
+}
+
+function parseSourceTrust(value: unknown, label: string): SourceTrust {
+  if (value === undefined || value === null) return "community";
+  if (value !== "community" && value !== "verified") {
+    throw new MarketplaceValidationError(`${label} must be 'community' or 'verified'`);
+  }
+  return value;
+}
+
+function parseBoundedInteger(
+  value: unknown,
+  label: string,
+  fallback: number,
+  minimum: number,
+  maximum: number,
+): number {
+  if (value === undefined || value === null) return fallback;
+  if (typeof value !== "number" || !Number.isSafeInteger(value) || value < minimum || value > maximum) {
+    throw new MarketplaceValidationError(`${label} must be an integer from ${minimum} to ${maximum}`);
+  }
+  return value;
+}
+
+export function parseCatalogProvenance(value: unknown, label: string): CatalogProvenance {
+  if (!isRecord(value)) throw new MarketplaceValidationError(`${label} must be an object`);
+  const keyIds = value.keyIds;
+  if (!Array.isArray(keyIds) || keyIds.length === 0 || keyIds.length > 8) {
+    throw new MarketplaceValidationError(`${label}.keyIds must contain 1 to 8 key ids`);
+  }
+  const normalizedKeyIds = keyIds.map((item, index) =>
+    normalizeKeyId(item, `${label}.keyIds[${index}]`),
+  );
+  if (new Set(normalizedKeyIds).size !== normalizedKeyIds.length) {
+    throw new MarketplaceValidationError(`${label}.keyIds contains duplicates`);
+  }
+  const publishedAt = readText(value.catalogUpdatedAt, `${label}.catalogUpdatedAt`, 40, {
+    required: true,
+  }) ?? "";
+  if (Number.isNaN(Date.parse(publishedAt))) {
+    throw new MarketplaceValidationError(`${label}.catalogUpdatedAt must be an ISO date`);
+  }
+  const fetchedAt = readText(value.fetchedAt, `${label}.fetchedAt`, 40, { required: true }) ?? "";
+  if (Number.isNaN(Date.parse(fetchedAt))) {
+    throw new MarketplaceValidationError(`${label}.fetchedAt must be an ISO date`);
+  }
+  return {
+    source: readText(value.source, `${label}.source`, 64, { required: true }) ?? "",
+    url: assertSafeSourceUrl(readText(value.url, `${label}.url`, 500, { required: true }) ?? "", `${label}.url`),
+    trust: parseSourceTrust(value.trust, `${label}.trust`),
+    keyIds: normalizedKeyIds,
+    signatureCount: parseBoundedInteger(value.signatureCount, `${label}.signatureCount`, 1, 1, 8),
+    priority: parseBoundedInteger(value.priority, `${label}.priority`, 0, -1000, 1000),
+    catalogDigest: normalizeIntegrityHash(value.catalogDigest, `${label}.catalogDigest`),
+    catalogUpdatedAt: publishedAt,
+    fetchedAt,
+  };
 }
 
 function parseIntegrity(value: unknown): Record<string, string> {
@@ -158,6 +224,41 @@ function parseScreenshots(value: unknown): string[] {
   return result;
 }
 
+function parseFileUrlMap(value: unknown, label: string): Record<string, string> {
+  if (!isRecord(value)) throw new MarketplaceValidationError(`${label} must be an object`);
+  const files: Record<string, string> = {};
+  for (const [rawPath, rawUrl] of Object.entries(value)) {
+    const relativePath = assertSafeRelativePath(rawPath, `${label} key '${rawPath}'`);
+    const url = assertSafeSourceUrl(
+      readText(rawUrl, `${label}['${relativePath}']`, 500, { required: true }) ?? "",
+      `${label}['${relativePath}']`,
+    );
+    if (files[relativePath] !== undefined) {
+      throw new MarketplaceValidationError(`${label} contains duplicate path: ${relativePath}`);
+    }
+    files[relativePath] = url;
+  }
+  return files;
+}
+
+function parseRemoteFiles(
+  value: unknown,
+  integrity: Record<string, string>,
+  label: string,
+): Record<string, string> | undefined {
+  if (value === undefined || value === null) return undefined;
+  const files = parseFileUrlMap(value, label);
+  if (files["manifest.json"] === undefined) {
+    throw new MarketplaceValidationError(`${label} must include a manifest.json URL`);
+  }
+  const filePaths = Object.keys(files).sort();
+  const integrityPaths = Object.keys(integrity).sort();
+  if (canonicalJson(filePaths) !== canonicalJson(integrityPaths)) {
+    throw new MarketplaceValidationError(`${label} paths must match integrity paths exactly`);
+  }
+  return files;
+}
+
 export function parseMarketplaceEntry(value: unknown, index: number): MarketplaceEntry {
   if (!isRecord(value)) throw new MarketplaceValidationError(`entries[${index}] must be an object`);
   const label = `entries[${index}]`;
@@ -197,6 +298,11 @@ export function parseMarketplaceEntry(value: unknown, index: number): Marketplac
   if ((source === null) === (localDirectory === null)) {
     throw new MarketplaceValidationError(`${label} must declare exactly one of source or localDirectory`);
   }
+  const integrity = parseIntegrity(value.integrity);
+  const files = parseRemoteFiles(value.files, integrity, `${label}.files`);
+  const provenance = value.provenance === undefined || value.provenance === null
+    ? undefined
+    : parseCatalogProvenance(value.provenance, `${label}.provenance`);
 
   const entry: MarketplaceEntry = {
     kind,
@@ -214,11 +320,13 @@ export function parseMarketplaceEntry(value: unknown, index: number): Marketplac
     size,
     trust: trustText as MarketplaceTrust,
     screenshots: parseScreenshots(value.screenshots),
-    integrity: parseIntegrity(value.integrity),
+    integrity,
     compatibility: parseCompatibility(value.compatibility),
     dependencies: parseDependencies(value.dependencies, kind),
     source,
     localDirectory,
+    ...(files === undefined ? {} : { files }),
+    ...(provenance === undefined ? {} : { provenance }),
   };
   return entry;
 }
@@ -270,11 +378,32 @@ export function parseCatalogSources(value: unknown): CatalogSourcesFile {
     }
     if (names.has(name)) throw new MarketplaceValidationError(`duplicate source name: ${name}`);
     names.add(name);
+    const url = assertSafeSourceUrl(
+      readText(item.url, `sources[${index}].url`, 500, { required: true }) ?? "",
+      `sources[${index}].url`,
+    );
+    const label = readText(item.label, `sources[${index}].label`, 120);
+    const homepage = readText(item.homepage, `sources[${index}].homepage`, 300);
+    if (homepage !== null) assertSafeSourceUrl(homepage, `sources[${index}].homepage`);
+    const publicKeys = normalizePublicKeys(item.publicKeys, `sources[${index}].publicKeys`);
+    if (Object.keys(publicKeys).length === 0) {
+      throw new MarketplaceValidationError(`sources[${index}].publicKeys requires at least one Ed25519 key`);
+    }
+    const minSignatures = parseBoundedInteger(item.minSignatures, `sources[${index}].minSignatures`, 1, 1, 8);
+    if (minSignatures > Object.keys(publicKeys).length) {
+      throw new MarketplaceValidationError(`sources[${index}].minSignatures exceeds the pinned key count`);
+    }
     sources.push({
       name,
-      url: readText(item.url, `sources[${index}].url`, 500, { required: true }) ?? "",
+      url,
       enabled: item.enabled !== false,
       addedAt: readText(item.addedAt, `sources[${index}].addedAt`, 40) ?? new Date(0).toISOString(),
+      ...(label === null ? {} : { label }),
+      ...(homepage === null ? {} : { homepage }),
+      trust: parseSourceTrust(item.trust, `sources[${index}].trust`),
+      publicKeys,
+      minSignatures,
+      priority: parseBoundedInteger(item.priority, `sources[${index}].priority`, 0, -1000, 1000),
     });
   }
   return { version: MARKETPLACE_SCHEMA_VERSION, sources };
@@ -314,19 +443,35 @@ export function parseInstalledRegistry(value: unknown): InstalledRegistry {
       digest: normalizeIntegrityHash(item.digest, `installed packages[${index}].digest`),
       packagePath: readText(item.packagePath, `installed packages[${index}].packagePath`, 300, { required: true }) ?? "",
       installedAt: readText(item.installedAt, `installed packages[${index}].installedAt`, 40) ?? new Date(0).toISOString(),
+      ...(item.origin === undefined || item.origin === null
+        ? {}
+        : { origin: parseCatalogProvenance(item.origin, `installed packages[${index}].origin`) }),
+      ...(item.files === undefined || item.files === null
+        ? {}
+        : { files: parseFileUrlMap(item.files, `installed packages[${index}].files`) }),
     });
   }
   return { version: MARKETPLACE_SCHEMA_VERSION, context, packages };
 }
 
 export async function entryDigest(entry: MarketplaceEntry): Promise<string> {
-  return hashText(JSON.stringify({
+  return hashText(canonicalJson({
     kind: entry.kind,
     id: entry.id,
     version: entry.version,
     source: entry.source,
     localDirectory: entry.localDirectory,
     integrity: entry.integrity,
+    files: entry.files ?? null,
+    provenance: entry.provenance === undefined
+      ? null
+      : {
+          source: entry.provenance.source,
+          url: entry.provenance.url,
+          trust: entry.provenance.trust,
+          keyIds: entry.provenance.keyIds,
+          catalogDigest: entry.provenance.catalogDigest,
+        },
   }));
 }
 
@@ -379,7 +524,11 @@ export async function validatePackage(
   }
 
   const files = manifestFiles(manifest);
-  const declared = new Set([...files, ...entry.screenshots]);
+  const declared = new Set([
+    ...files,
+    ...entry.screenshots,
+    ...(entry.files === undefined ? [] : ["manifest.json"]),
+  ]);
   const integrityKeys = Object.keys(entry.integrity);
   if (integrityKeys.length === 0) throw new MarketplaceValidationError("integrity map is empty");
   for (const key of integrityKeys) {

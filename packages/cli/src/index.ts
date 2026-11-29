@@ -22,8 +22,10 @@ import {
   type DetectionResult,
 } from "@stremiox/detector";
 import {
+  addDefaultSources,
   addSource,
   browseCatalog,
+  getMarketplaceOverview,
   installFromCatalog,
   listSources,
   refreshSources,
@@ -34,10 +36,12 @@ import {
   type CatalogSource,
   type MarketplaceEntry,
   type MarketplaceInstallResult,
+  type MarketplaceOverview,
   type MarketplaceRemoveResult,
   type MarketplaceShowResult,
   type MarketplaceUpdateResult,
   type SourcesRefreshResult,
+  type SourceTrust,
 } from "@stremiox/marketplace";
 import {
   disableExtension,
@@ -74,6 +78,7 @@ import {
   type ThemeSummary,
   type ThemeUninstallResult,
 } from "@stremiox/themes";
+import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import {
   applyPatch,
@@ -117,17 +122,19 @@ Usage:
   stremiox extensions enable <id> [--json]
   stremiox extensions disable <id> [--json]
   stremiox extensions uninstall <id> --confirm [--json]
-  stremiox marketplace browse [--kind <theme|extension>] [--json]
-  stremiox marketplace show <id> [--json]
-  stremiox marketplace install <id> [--version <x.y.z>] --confirm [--shell-version <x.y.z>] [--ui-build <id>] [--json]
-  stremiox marketplace update <id> [--check] [--version <x.y.z>] --confirm [--shell-version <x.y.z>] [--ui-build <id>] [--json]
+  stremiox marketplace browse [--kind <theme|extension>] [--scope <all|local|remote>] [--source <name>] [--json]
+  stremiox marketplace show <id> [--scope <all|local|remote>] [--source <name>] [--json]
+  stremiox marketplace overview [--scope <all|local|remote>] [--source <name>] [--json]
+  stremiox marketplace install <id> [--version <x.y.z>] [--source <name|local>] --confirm [--shell-version <x.y.z>] [--ui-build <id>] [--json]
+  stremiox marketplace update <id> [--check] [--version <x.y.z>] [--source <name|local>] --confirm [--shell-version <x.y.z>] [--ui-build <id>] [--json]
   stremiox marketplace remove <id> --confirm [--json]
   stremiox marketplace sources list [--json]
-  stremiox marketplace sources add <name> <url> --confirm [--json]
+  stremiox marketplace sources add-default --confirm [--json]
+  stremiox marketplace sources add <name> <url> --confirm [--key-id <id> --public-key <pem|@file>] [--public-keys <json|@file>] [--trust <community|verified>] [--min-signatures <n>] [--priority <n>] [--label <text>] [--homepage <url>] [--json]
   stremiox marketplace sources remove <name> --confirm [--json]
   stremiox marketplace sources refresh [--json]
 
-  'market' is an alias for 'marketplace'. Remote sources are recorded but never fetched.
+  'market' is an alias for 'marketplace'. Catalogs fetch only on explicit refresh; browsing uses verified cached snapshots. Install/update may download verified package bytes.
 
 Implemented commands:
   --help                    Show this help text
@@ -156,12 +163,13 @@ Implemented commands:
   extensions enable         Enable an extension and its dependencies
   extensions disable        Disable an extension and dependent extensions
   extensions uninstall      Uninstall an extension into recovery storage
-  marketplace browse        Browse the verified local catalog
-  marketplace show          Show catalog metadata and local screenshot paths
-  marketplace install       Verify and install a catalog package with its dependencies
-  marketplace update        Update an installed package or check for updates offline
+  marketplace browse        Browse the local catalog and verified cached snapshots
+  marketplace show          Show catalog metadata, provenance and local screenshot paths
+  marketplace overview      Show a GUI-shaped aggregate of sources, entries and installed state
+  marketplace install       Verify and install a local or signed remote package with dependencies
+  marketplace update        Update an installed package or check cached catalogs for updates
   marketplace remove        Uninstall a package through the recovery-preserving API
-  marketplace sources       List, record or remove offline source metadata; refresh is a no-op
+  marketplace sources       Manage signed sources and explicitly refresh verified snapshots
 
 Planned commands (not implemented):
   doctor, applied self-update (re-run install.ps1 to update)
@@ -244,9 +252,19 @@ interface PackageIdArgs {
 interface MarketplaceArgs {
   positionals: string[];
   kind?: "theme" | "extension";
+  scope?: "all" | "local" | "remote";
+  source?: string;
   version?: string;
   shellVersion?: string;
   uiBuild?: string;
+  trust?: SourceTrust;
+  keyId?: string;
+  publicKey?: string;
+  publicKeys?: string;
+  label?: string;
+  homepage?: string;
+  minSignatures?: number;
+  priority?: number;
   check: boolean;
   confirm: boolean;
   json: boolean;
@@ -496,8 +514,11 @@ function printCatalogEntries(entries: readonly MarketplaceEntry[]): void {
     return;
   }
   for (const entry of entries) {
+    const origin = entry.provenance === undefined
+      ? "local"
+      : `${entry.provenance.source}/${entry.provenance.trust}/${entry.provenance.signatureCount}sig`;
     process.stdout.write(
-      `${entry.kind}/${entry.id}@${entry.version}  name=${entry.name}  trust=${entry.trust}  category=${entry.category ?? "none"}  screenshots=${entry.screenshots.length}\n`,
+      `${entry.kind}/${entry.id}@${entry.version}  name=${entry.name}  trust=${entry.trust}  origin=${origin}  category=${entry.category ?? "none"}  screenshots=${entry.screenshots.length}\n`,
     );
   }
 }
@@ -510,7 +531,10 @@ function printShowResult(result: MarketplaceShowResult): void {
   process.stdout.write(`Description: ${entry.description ?? "none"}\n`);
   process.stdout.write(`License: ${entry.license ?? "unknown"}  Homepage: ${entry.homepage ?? "none"}\n`);
   process.stdout.write(`Category: ${entry.category ?? "none"}  Published: ${entry.publishedAt}  Size: ${entry.size} bytes\n`);
-  process.stdout.write(`Trust: ${entry.trust}  Digest: ${result.digest}\n`);
+  const origin = entry.provenance === undefined
+    ? "local catalog"
+    : `${entry.provenance.source} (${entry.provenance.trust}, ${entry.provenance.signatureCount} signature(s), digest ${entry.provenance.catalogDigest}, fetched ${entry.provenance.fetchedAt})`;
+  process.stdout.write(`Trust: ${entry.trust}  Origin: ${origin}  Digest: ${result.digest}\n`);
   process.stdout.write(`Compatibility: ${entry.compatibility.stremioShellRange} / ui=${entry.compatibility.stremioUiBuild ?? "any"}\n`);
   process.stdout.write(`Installed version: ${result.installedVersion ?? "not installed"}\n`);
   if (entry.changelog) process.stdout.write(`Changelog: ${entry.changelog}\n`);
@@ -550,17 +574,40 @@ function printSources(sources: readonly CatalogSource[]): void {
     return;
   }
   for (const source of sources) {
-    process.stdout.write(`${source.name}  ${source.url}  enabled=${source.enabled}  added=${source.addedAt}\n`);
+    process.stdout.write(
+      `${source.name}  ${source.url}  enabled=${source.enabled}  trust=${source.trust}  keys=${Object.keys(source.publicKeys).length}  min=${source.minSignatures}  priority=${source.priority}  added=${source.addedAt}\n`,
+    );
   }
 }
 
 function printSource(source: CatalogSource): void {
-  process.stdout.write(`Name: ${source.name}\nURL: ${source.url}\nEnabled: ${source.enabled}\n`);
+  process.stdout.write(`Name: ${source.name}${source.label === undefined || source.label === null ? "" : ` (${source.label})`}\n`);
+  process.stdout.write(`URL: ${source.url}\n`);
+  process.stdout.write(`Enabled: ${source.enabled}  Trust: ${source.trust}  Priority: ${source.priority}\n`);
+  process.stdout.write(`Pinned keys: ${Object.keys(source.publicKeys).sort().join(", ") || "none"}\n`);
+  process.stdout.write(`Minimum signatures: ${source.minSignatures}\n`);
 }
 
 function printSourcesRefresh(result: SourcesRefreshResult): void {
   process.stdout.write(`Fetched: ${result.fetched}  Updated: ${result.updated}  Offline: ${result.offline}\n`);
   process.stdout.write(`${result.reason}\n`);
+  for (const outcome of result.outcomes) {
+    const digest = outcome.catalogDigest === undefined ? "" : `  digest=${outcome.catalogDigest}`;
+    process.stdout.write(`  ${outcome.source}: ${outcome.status} — ${outcome.message}${digest}\n`);
+  }
+}
+
+function printMarketplaceOverview(overview: MarketplaceOverview): void {
+  process.stdout.write(
+    `Generated: ${overview.generatedAt}  Entries: ${overview.entries.length}  Installed: ${overview.installed.length}\n`,
+  );
+  process.stdout.write(
+    `Counts: local=${overview.counts.local} remote=${overview.counts.remote} themes=${overview.counts.themes} extensions=${overview.counts.extensions}\n`,
+  );
+  for (const source of overview.sources) {
+    process.stdout.write(`  Source ${source.name}: ${source.status}  cached=${source.cachedAt ?? "never"}  trust=${source.trust}\n`);
+  }
+  printCatalogEntries(overview.entries);
 }
 
 function parseCreateArgs(args: readonly string[]): CreateBackupArgs {
@@ -776,6 +823,14 @@ function parsePackageIdArgs(
   return result;
 }
 
+function parseBoundedInteger(value: string, label: string, minimum: number, maximum: number): number {
+  const parsed = Number(value);
+  if (!Number.isSafeInteger(parsed) || parsed < minimum || parsed > maximum) {
+    throw new Error(`${label} must be an integer from ${minimum} to ${maximum}`);
+  }
+  return parsed;
+}
+
 function parseMarketplaceArgs(
   args: readonly string[],
   allowed: ReadonlySet<string>,
@@ -806,12 +861,38 @@ function parseMarketplaceArgs(
           throw new Error(`Unknown package kind: ${value}`);
         }
         result.kind = value;
+      } else if (arg === "--scope") {
+        if (value !== "all" && value !== "local" && value !== "remote") {
+          throw new Error(`Unknown catalog scope: ${value}`);
+        }
+        result.scope = value;
+      } else if (arg === "--source") {
+        result.source = value;
       } else if (arg === "--version") {
         result.version = value;
       } else if (arg === "--shell-version") {
         result.shellVersion = value;
       } else if (arg === "--ui-build") {
         result.uiBuild = value;
+      } else if (arg === "--trust") {
+        if (value !== "community" && value !== "verified") {
+          throw new Error(`Unknown source trust: ${value}`);
+        }
+        result.trust = value;
+      } else if (arg === "--key-id") {
+        result.keyId = value;
+      } else if (arg === "--public-key") {
+        result.publicKey = value;
+      } else if (arg === "--public-keys") {
+        result.publicKeys = value;
+      } else if (arg === "--label") {
+        result.label = value;
+      } else if (arg === "--homepage") {
+        result.homepage = value;
+      } else if (arg === "--min-signatures") {
+        result.minSignatures = parseBoundedInteger(value, "--min-signatures", 1, 8);
+      } else if (arg === "--priority") {
+        result.priority = parseBoundedInteger(value, "--priority", -1000, 1000);
       }
     }
   }
@@ -827,6 +908,25 @@ function marketplaceContext(parsed: MarketplaceArgs): {
     ...(parsed.shellVersion !== undefined ? { shellVersion: parsed.shellVersion } : {}),
     ...(parsed.uiBuild !== undefined ? { uiBuild: parsed.uiBuild } : {}),
   };
+}
+
+async function resolvePublicKey(value: string): Promise<string> {
+  if (value.startsWith("@")) return readFile(value.slice(1), "utf8");
+  return value.replace(/\\n/g, "\n");
+}
+
+async function resolvePublicKeys(value: string): Promise<Record<string, string>> {
+  const text = value.startsWith("@") ? await readFile(value.slice(1), "utf8") : value;
+  const parsed: unknown = JSON.parse(text);
+  if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
+    throw new Error("--public-keys must be a JSON object of key id -> PEM public key");
+  }
+  const result: Record<string, string> = {};
+  for (const [keyId, key] of Object.entries(parsed)) {
+    if (typeof key !== "string") throw new Error(`--public-keys['${keyId}'] must be a string`);
+    result[keyId] = key.replace(/\\n/g, "\n");
+  }
+  return result;
 }
 
 async function handleDetect(rest: readonly string[]): Promise<number> {
@@ -1332,25 +1432,42 @@ async function handleMarketplace(args: readonly string[]): Promise<number> {
   }
 
   if (subcommand === "browse") {
-    const parsed = parseMarketplaceArgs(rest, new Set(["--kind", "--json"]));
-    const result = await browseCatalog(
-      parsed.kind === undefined ? {} : { kind: parsed.kind },
+    const parsed = parseMarketplaceArgs(
+      rest,
+      new Set(["--kind", "--scope", "--source", "--json"]),
     );
+    const result = await browseCatalog({
+      ...(parsed.kind === undefined ? {} : { kind: parsed.kind }),
+      ...(parsed.scope === undefined ? {} : { scope: parsed.scope }),
+      ...(parsed.source === undefined ? {} : { source: parsed.source }),
+    });
     return emitOperation(result, parsed.json, printCatalogEntries);
   }
 
   if (subcommand === "show") {
-    const parsed = parseMarketplaceArgs(rest, new Set(["--json"]));
+    const parsed = parseMarketplaceArgs(rest, new Set(["--scope", "--source", "--json"]));
     const id = parsed.positionals[0];
     if (!id) throw new Error("A catalog package id is required");
-    const result = await showPackage(id);
+    const result = await showPackage(id, {
+      ...(parsed.scope === undefined ? {} : { scope: parsed.scope }),
+      ...(parsed.source === undefined ? {} : { source: parsed.source }),
+    });
     return emitOperation(result, parsed.json, printShowResult);
+  }
+
+  if (subcommand === "overview") {
+    const parsed = parseMarketplaceArgs(rest, new Set(["--scope", "--source", "--json"]));
+    const result = await getMarketplaceOverview({
+      ...(parsed.scope === undefined ? {} : { scope: parsed.scope }),
+      ...(parsed.source === undefined ? {} : { source: parsed.source }),
+    });
+    return emitOperation(result, parsed.json, printMarketplaceOverview);
   }
 
   if (subcommand === "install") {
     const parsed = parseMarketplaceArgs(
       rest,
-      new Set(["--version", "--confirm", "--shell-version", "--ui-build", "--json"]),
+      new Set(["--version", "--source", "--confirm", "--shell-version", "--ui-build", "--json"]),
     );
     const id = parsed.positionals[0];
     if (!id) throw new Error("A catalog package id is required");
@@ -1358,6 +1475,7 @@ async function handleMarketplace(args: readonly string[]): Promise<number> {
     const result = await installFromCatalog(id, {
       confirmed: parsed.confirm,
       ...(parsed.version !== undefined ? { version: parsed.version } : {}),
+      ...(parsed.source !== undefined ? { source: parsed.source } : {}),
       ...(compatibility !== undefined ? { compatibility } : {}),
     });
     return emitOperation(result, parsed.json, printMarketplaceInstallResult);
@@ -1366,7 +1484,7 @@ async function handleMarketplace(args: readonly string[]): Promise<number> {
   if (subcommand === "update") {
     const parsed = parseMarketplaceArgs(
       rest,
-      new Set(["--check", "--version", "--confirm", "--shell-version", "--ui-build", "--json"]),
+      new Set(["--check", "--version", "--source", "--confirm", "--shell-version", "--ui-build", "--json"]),
     );
     const id = parsed.positionals[0];
     if (!id) throw new Error("A catalog package id is required");
@@ -1375,6 +1493,7 @@ async function handleMarketplace(args: readonly string[]): Promise<number> {
       checkOnly: parsed.check,
       confirmed: parsed.confirm,
       ...(parsed.version !== undefined ? { version: parsed.version } : {}),
+      ...(parsed.source !== undefined ? { source: parsed.source } : {}),
       ...(compatibility !== undefined ? { compatibility } : {}),
     });
     return emitOperation(result, parsed.json, printMarketplaceUpdateResult);
@@ -1399,11 +1518,43 @@ async function handleMarketplace(args: readonly string[]): Promise<number> {
       const result = await listSources();
       return emitOperation(result, parsed.json, printSources);
     }
-    if (action === "add") {
+    if (action === "add-default") {
       const parsed = parseMarketplaceArgs(sourceArgs, new Set(["--confirm", "--json"]));
+      const result = await addDefaultSources({ confirmed: parsed.confirm });
+      return emitOperation(result, parsed.json, printSources);
+    }
+    if (action === "add") {
+      const parsed = parseMarketplaceArgs(sourceArgs, new Set([
+        "--confirm",
+        "--key-id",
+        "--public-key",
+        "--public-keys",
+        "--trust",
+        "--min-signatures",
+        "--priority",
+        "--label",
+        "--homepage",
+        "--json",
+      ]));
       const [name, url] = parsed.positionals;
       if (!name || !url) throw new Error("sources add requires <name> <url>");
-      const result = await addSource(name, url, { confirmed: parsed.confirm });
+      const publicKey = parsed.publicKey === undefined
+        ? undefined
+        : await resolvePublicKey(parsed.publicKey);
+      const publicKeys = parsed.publicKeys === undefined
+        ? undefined
+        : await resolvePublicKeys(parsed.publicKeys);
+      const result = await addSource(name, url, {
+        confirmed: parsed.confirm,
+        ...(parsed.keyId === undefined ? {} : { keyId: parsed.keyId }),
+        ...(publicKey === undefined ? {} : { publicKey }),
+        ...(publicKeys === undefined ? {} : { publicKeys }),
+        ...(parsed.trust === undefined ? {} : { trust: parsed.trust }),
+        ...(parsed.minSignatures === undefined ? {} : { minSignatures: parsed.minSignatures }),
+        ...(parsed.priority === undefined ? {} : { priority: parsed.priority }),
+        ...(parsed.label === undefined ? {} : { label: parsed.label }),
+        ...(parsed.homepage === undefined ? {} : { homepage: parsed.homepage }),
+      });
       return emitOperation(result, parsed.json, printSource);
     }
     if (action === "remove") {

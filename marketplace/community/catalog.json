@@ -1,0 +1,55 @@
+{
+  "kind": "stremiox-remote-catalog",
+  "schemaVersion": 1,
+  "catalog": {
+    "version": 1,
+    "name": "StremioX Community Catalog",
+    "updatedAt": "2026-11-29T00:00:00.000Z",
+    "entries": [
+      {
+        "kind": "theme",
+        "id": "aurora-accent",
+        "name": "Aurora Accent",
+        "version": "1.0.0",
+        "author": "StremioX Community",
+        "description": "Violet accent variables applied through the existing StremioX theme layer.",
+        "publisher": "StremioX Community",
+        "license": "MIT",
+        "homepage": "https://github.com/Zxldrok/StremioX",
+        "category": "appearance",
+        "changelog": "Initial signed community release.",
+        "publishedAt": "2026-11-29T00:00:00.000Z",
+        "size": 595,
+        "trust": "community",
+        "screenshots": [
+          "screenshots/preview.png"
+        ],
+        "integrity": {
+          "manifest.json": "f5514c02d601b6003d1c832e88f34e5933890d37dcf2b45643fc4e3d51f0f03b",
+          "theme.css": "f55f81c5c6bea1aceb3f4a4da0c6b37415daa52fbff96ac6b5417401ab71a3a6",
+          "screenshots/preview.png": "c414cd0e204de974f73753c7e28d7638e7b3691bb8b1a2bab6b25bb7fed7ce77"
+        },
+        "compatibility": {
+          "stremioShellRange": ">=4.4.0 <=4.5.0",
+          "stremioUiBuild": null,
+          "serverHash": null
+        },
+        "dependencies": [],
+        "source": "packages/theme/aurora-accent@1.0.0",
+        "localDirectory": null,
+        "files": {
+          "manifest.json": "https://raw.githubusercontent.com/Zxldrok/StremioX/main/marketplace/community/packages/theme/aurora-accent@1.0.0/manifest.json",
+          "theme.css": "https://raw.githubusercontent.com/Zxldrok/StremioX/main/marketplace/community/packages/theme/aurora-accent@1.0.0/theme.css",
+          "screenshots/preview.png": "https://raw.githubusercontent.com/Zxldrok/StremioX/main/marketplace/community/packages/theme/aurora-accent@1.0.0/screenshots/preview.png"
+        }
+      }
+    ]
+  },
+  "signatures": [
+    {
+      "keyId": "community-2026",
+      "algorithm": "ed25519",
+      "value": "692b951cdc9369b063aab3035d8ed7d9f66f11ee2175813e2f3bc6391451363d37d1a1b8a3b5463d438c98a27609db054a81af86912a743de1c8c3fcbd2ea807"
+    }
+  ]
+}
