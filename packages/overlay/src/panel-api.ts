@@ -208,6 +208,7 @@ export function createPanelApi(options: PanelApiOptions): {
     const source = readSource(query.get("source") ?? undefined);
     const details = await describeCatalogEntry(id, {
       env,
+      shellSourceUrl: options.sourceUrl,
       ...(source === undefined ? {} : { source }),
     });
     if (details.status !== "ok" || !details.data) return operation(details);
@@ -283,6 +284,7 @@ export function createPanelApi(options: PanelApiOptions): {
       const source = readSource(query.get("source") ?? undefined);
       return operation(await describeCatalogEntry(id, {
         env,
+        shellSourceUrl: options.sourceUrl,
         ...(source === undefined ? {} : { source }),
       }));
     }
@@ -302,6 +304,7 @@ export function createPanelApi(options: PanelApiOptions): {
       const apiOptions = {
         env,
         confirmed: true,
+        shellSourceUrl: options.sourceUrl,
         ...(source === undefined ? {} : { source }),
         ...(version === undefined ? {} : { version }),
       };

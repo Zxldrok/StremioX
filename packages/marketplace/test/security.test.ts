@@ -14,6 +14,7 @@ import {
 import {
   cleanup,
   envFor,
+  fixtureShellFetcher,
   makeRoot,
   readRegistry,
   writeCatalog,
@@ -74,7 +75,7 @@ test("absolute and traversal package sources are rejected before install", async
       () => resolveEntryRoot(traversal, env),
       /safe relative POSIX path/,
     );
-    const result = await installFromCatalog("absolute-entry", { env, confirmed: true });
+    const result = await installFromCatalog("absolute-entry", { env, confirmed: true, shellFetcher: fixtureShellFetcher() });
     assert.equal(result.status, "incompatible", result.message);
     assert.match(result.message, /outside the marketplace root/);
     assert.equal((await readRegistry(env)).packages.length, 0);
@@ -100,7 +101,7 @@ test("junction/symlink package directories are rejected", async (t) => {
 
     await writeCatalog(env, [entry]);
     await writeContext(env);
-    const result = await installFromCatalog("linked-theme", { env, confirmed: true });
+    const result = await installFromCatalog("linked-theme", { env, confirmed: true, shellFetcher: fixtureShellFetcher() });
     assert.equal(result.status, "incompatible", result.message);
     assert.match(result.message, /symlink|junction/i);
     assert.equal((await readRegistry(env)).packages.length, 0);

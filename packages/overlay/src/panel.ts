@@ -743,9 +743,14 @@ export function panelJs(token: string | undefined): string {
           ]);
         }))
       : el('p', { class: 'sx-section-note', text: 'Aucune d\u00e9pendance.' });
-    var compatibility = details.compatibilityIssues.length
-      ? el('div', { class: 'sx-error', text: details.compatibilityIssues.join(' \u00b7 ') })
-      : badge('Compatible avec cet environnement', 'good');
+    var compatibility;
+    if (details.compatibilityStatus === 'unknown') {
+      compatibility = el('div', { class: 'sx-section-note', text: 'Compatibilit\u00e9 inconnue : la version du Shell Stremio n\\'a pas pu \u00eatre d\u00e9tect\u00e9e. ' + (details.shellDetectionMessage || '') });
+    } else if (details.compatibilityIssues.length) {
+      compatibility = el('div', { class: 'sx-error', text: details.compatibilityIssues.join(' \u00b7 ') });
+    } else {
+      compatibility = badge('Compatible avec cet environnement', 'good');
+    }
     var provenance = entry.provenance
       ? entry.provenance.source + ' \u00b7 ' + entry.provenance.trust + ' \u00b7 ' + entry.provenance.signatureCount + ' signature(s)'
       : 'Catalogue local';
@@ -767,6 +772,7 @@ export function panelJs(token: string | undefined): string {
             infoCell('Licence', entry.license),
             infoCell('Publi\u00e9', formatDate(entry.publishedAt)),
             infoCell('Validation', entry.provenance && entry.validation ? entry.validation.status : 'catalogue sign\u00e9'),
+            infoCell('Shell d\u00e9tect\u00e9', details.shellVersion ? 'v' + details.shellVersion : 'inconnu'),
             infoCell('Taille', entry.size ? Math.round(entry.size / 1024) + ' Ko' : null)
           ]),
           el('div', { class: 'sx-subhead', text: 'Installation' }),

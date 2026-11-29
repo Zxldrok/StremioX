@@ -48,12 +48,15 @@ export type DetectionConfidence =
 
 export interface StremioInstallation extends InstallationPaths {
   installationId: string;
+  /** Desktop executable version; not the web shell version or the UI build. */
   version: string | null;
   displayName: string | null;
   publisher: string | null;
   sources: string[];
   confidence: DetectionConfidence;
   serverHash?: string;
+  /** Shell channel resolved from server.js, used by the shell runtime detector. */
+  shellSourceUrl?: string | null;
   versionInfo?: VersionInfo;
 }
 

@@ -8,6 +8,7 @@ import {
   type OperationResult,
 } from "@stremiox/core";
 import { MarketplaceValidationError } from "./errors.js";
+import { resolveRuntimeCompatibility } from "./state.js";
 import { loadSnapshots } from "./remote.js";
 import {
   type BrowseOptions,
@@ -147,15 +148,7 @@ export async function showPackage(
     if (candidates.length === 0) return fail("cancelled", `No catalog entry found for id '${id}'`);
     const target = newest(candidates);
 
-    const context = {
-      ...installed.context,
-      shellVersion: options.compatibility?.shellVersion !== undefined
-        ? options.compatibility.shellVersion
-        : installed.context.shellVersion,
-      uiBuild: options.compatibility?.uiBuild !== undefined
-        ? options.compatibility.uiBuild
-        : installed.context.uiBuild,
-    };
+    const { context, runtime } = await resolveRuntimeCompatibility(options);
     const resolved = await validatePackage(target, context, env, {
       enforceCompatibility: false,
     });
@@ -191,6 +184,9 @@ export async function showPackage(
       screenshots: resolved.screenshotPaths,
       installedVersion: record?.version ?? null,
       dependencies,
+      compatibilityStatus: resolved.compatibilityStatus,
+      shellVersion: context.shellVersion,
+      shellBuild: runtime.uiBuild,
       compatibilityIssues: resolved.compatibilityIssues,
       digest: resolved.digest,
     }, `${target.kind}/${id}@${target.version}`);
@@ -224,26 +220,29 @@ export async function describeCatalogEntry(
     if (candidates.length === 0) return fail("cancelled", `No catalog entry found for id '${id}'`);
     const target = newest(candidates);
 
-    const shellVersion = options.compatibility?.shellVersion !== undefined
-      ? options.compatibility.shellVersion
-      : installed.context.shellVersion;
-    const uiBuild = options.compatibility?.uiBuild !== undefined
-      ? options.compatibility.uiBuild
-      : installed.context.uiBuild;
+    const { context, runtime } = await resolveRuntimeCompatibility(options);
+    const shellVersion = context.shellVersion;
+    const uiBuild = context.uiBuild;
     const compatibilityIssues: string[] = [];
+    let unknown = shellVersion === null;
     const range = parseVersionRange(target.compatibility.stremioShellRange);
     const current = shellVersion === null ? undefined : parseVersion(shellVersion);
     if (range === undefined) {
       compatibilityIssues.push(`unsupported compatibility range: ${target.compatibility.stremioShellRange}`);
     } else if (current === undefined) {
       compatibilityIssues.push("Stremio shell version is unknown");
+      unknown = true;
     } else if (!satisfiesRange(current, range)) {
       compatibilityIssues.push(`requires Stremio ${target.compatibility.stremioShellRange}`);
     }
     if (target.compatibility.stremioUiBuild !== null &&
         target.compatibility.stremioUiBuild !== uiBuild) {
       compatibilityIssues.push(`requires UI build ${target.compatibility.stremioUiBuild}`);
+      if (uiBuild === null) unknown = true;
     }
+    const compatibilityStatus = compatibilityIssues.length === 0
+      ? "compatible"
+      : unknown ? "unknown" : "incompatible";
 
     const dependencies = target.dependencies.map((dependency) => {
       const match = catalog.entries.find(
@@ -261,6 +260,11 @@ export async function describeCatalogEntry(
       entry: target,
       installedVersion: record?.version ?? null,
       dependencies,
+      compatibilityStatus,
+      shellVersion,
+      shellBuild: runtime.uiBuild,
+      shellSourceUrl: runtime.sourceUrl,
+      shellDetectionMessage: runtime.message,
       compatibilityIssues,
     }, `${target.kind}/${id}@${target.version}`);
   } catch (error) {

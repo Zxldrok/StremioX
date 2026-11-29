@@ -1,4 +1,5 @@
 import { atomicWriteJson, hashText } from "@stremiox/core";
+import type { ShellFetcher } from "@stremiox/detector";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -147,6 +148,19 @@ export async function writeCatalog(
     name: "Test catalog",
     updatedAt: "2026-01-01T00:00:00.000Z",
     entries,
+  });
+}
+
+/** Deterministic shell channel for marketplace tests; never contacts the network. */
+export function fixtureShellFetcher(
+  shellVersion = "4.4.181",
+  uiBuild = "test-build",
+): ShellFetcher {
+  const html = `<!doctype html><html><head><script src="blob.js?ver=${uiBuild}"></script></head><body></body></html>`;
+  const bundle = `E.exports={displayName:"Stremio",name:"stremio",version:"${shellVersion}",website:"https://www.stremio.com"}`;
+  return async (url) => ({
+    status: 200,
+    body: url.includes(`blob.js?ver=${uiBuild}`) ? bundle : html,
   });
 }
 

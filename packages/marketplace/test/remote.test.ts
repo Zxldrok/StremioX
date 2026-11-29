@@ -36,6 +36,7 @@ import {
 import {
   cleanup,
   envFor,
+  fixtureShellFetcher,
   makeRoot,
   readAudit,
   readRegistry,
@@ -344,7 +345,11 @@ test("remote updates verify downloaded bytes before installation and retain prov
     const local = await writeFixture(root, env, "remote-app");
     await writeCatalog(env, [local]);
     await writeContext(env);
-    assert.equal((await installFromCatalog("remote-app", { env, confirmed: true })).status, "ok");
+    assert.equal((await installFromCatalog("remote-app", {
+      env,
+      confirmed: true,
+      shellFetcher: fixtureShellFetcher(),
+    })).status, "ok");
 
     const key = createKey("publisher-2026");
     assert.equal((await addSource("publisher", "https://fixture.invalid/publisher/catalog.json", {
@@ -391,6 +396,7 @@ test("remote updates verify downloaded bytes before installation and retain prov
       source: "publisher",
       confirmed: true,
       fetcher: fetcherFromMaps(v2Responses),
+      shellFetcher: fixtureShellFetcher(),
     });
     assert.equal(updated.status, "ok", updated.message);
     assert.equal(updated.data?.applied, true);
@@ -421,6 +427,7 @@ test("remote updates verify downloaded bytes before installation and retain prov
       source: "publisher",
       confirmed: true,
       fetcher: fetcherFromMaps(tamperCss(v3Responses, "/* tampered */\n")),
+      shellFetcher: fixtureShellFetcher(),
     });
     assert.equal(tampered.status, "incompatible", tampered.message);
     assert.match(tampered.message, /integrity mismatch/);

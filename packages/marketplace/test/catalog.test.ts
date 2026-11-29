@@ -11,6 +11,7 @@ import {
 import {
   cleanup,
   envFor,
+  fixtureShellFetcher,
   makeRoot,
   readAudit,
   writeCatalog,
@@ -84,7 +85,7 @@ test("browse filters by kind and show resolves local screenshots", async () => {
     const themes = await browseCatalog({ env, kind: "theme" });
     assert.deepEqual(themes.data?.map((entry) => entry.id), ["browse-theme"]);
 
-    const shown = await showPackage("browse-theme", { env });
+    const shown = await showPackage("browse-theme", { env, shellFetcher: fixtureShellFetcher() });
     assert.equal(shown.status, "ok");
     assert.equal(shown.data?.entry.name, "Package browse-theme");
     assert.equal(shown.data?.screenshots.length, 1);
@@ -174,7 +175,11 @@ test("audit entries are append-only JSONL with source, digest and decision", asy
     const denied = await installFromCatalog("audit-theme", { env });
     assert.equal(denied.status, "cancelled");
 
-    const installed = await installFromCatalog("audit-theme", { env, confirmed: true });
+    const installed = await installFromCatalog("audit-theme", {
+      env,
+      confirmed: true,
+      shellFetcher: fixtureShellFetcher(),
+    });
     assert.equal(installed.status, "ok");
 
     const lines = await readAudit(env);

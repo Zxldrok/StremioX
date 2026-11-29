@@ -14,6 +14,7 @@ import type {
   DetectionResult,
   StremioInstallation,
 } from "./types.js";
+import { readShellSourceUrlFromServer } from "./shell.js";
 import { queryVersionInfo, type VersionInfo } from "./versioninfo.js";
 import {
   dedupeRoots,
@@ -189,6 +190,10 @@ export async function detectStremioInstallation(
         `Could not hash server.js: ${error instanceof Error ? error.message : String(error)}`,
       );
     }
+
+    const shellSourceUrl = await readShellSourceUrlFromServer(validation.serverPath);
+    if (shellSourceUrl) installation.shellSourceUrl = shellSourceUrl;
+    else warnings.push("Stremio shell channel could not be read from server.js");
 
     if (version === null) {
       warnings.push("Stremio version could not be parsed; compatibility checks must refuse to apply.");

@@ -21,7 +21,8 @@ import { createOverlayServer } from "../src/server.js";
 import type { OverlayHandle } from "../src/types.js";
 
 const TOKEN = "panel-test-token";
-const SHELL_HTML = `<!doctype html><html><head><title>Stremio</title><link rel="stylesheet" href="blob.css?ver=test"><script src="blob.js?ver=test"></script></head><body><div id="app"></div></body></html>`;
+const SHELL_HTML = `<!doctype html><html><head><title>Stremio</title><link rel="stylesheet" href="blob.css?ver=test-build"><script src="blob.js?ver=test-build"></script></head><body><div id="app"></div></body></html>`;
+const SHELL_BUNDLE = `E.exports={displayName:"Stremio",name:"stremio",version:"4.4.183",website:"https://www.stremio.com"}`;
 
 type PackageKind = "theme" | "extension";
 
@@ -182,8 +183,9 @@ async function writeFixture(
 
 async function startOverlay(env: NodeJS.ProcessEnv): Promise<OverlayHandle> {
   const upstream = http.createServer((req, res) => {
-    res.writeHead(200, { "content-type": "text/html" });
-    res.end(SHELL_HTML);
+    const isBundle = (req.url ?? "").includes("blob.js?ver=test-build");
+    res.writeHead(200, { "content-type": isBundle ? "text/javascript" : "text/html" });
+    res.end(isBundle ? SHELL_BUNDLE : SHELL_HTML);
   });
   await new Promise<void>((resolve) => upstream.listen(0, "127.0.0.1", resolve));
   const address = upstream.address();

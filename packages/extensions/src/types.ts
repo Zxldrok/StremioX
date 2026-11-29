@@ -45,6 +45,7 @@ export interface ExtensionContextUpdate {
 
 export interface ExtensionCompatibilityReport {
   compatible: boolean;
+  status: "compatible" | "incompatible" | "unknown";
   issues: string[];
 }
 

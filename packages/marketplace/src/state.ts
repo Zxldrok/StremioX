@@ -1,7 +1,11 @@
 import { atomicWriteJson, ensureDirectory, ok, parseVersion, readTextFile } from "@stremiox/core";
+import {
+  detectShellRuntime,
+  resolveShellSourceUrl,
+  type ShellRuntimeResult,
+} from "@stremiox/detector";
 import { open } from "node:fs/promises";
 import path from "node:path";
-import { contextFromDetection } from "./detector.js";
 import { MarketplaceValidationError } from "./errors.js";
 import {
   getAuditLogPath,
@@ -134,20 +138,41 @@ export function createAuditEntry(options: {
   };
 }
 
-/** Resolves the detector-shaped context from installed.json and optional CLI overrides. */
-export async function resolveCompatibilityContext(
+/**
+ * Shared resolver for the marketplace, CLI and overlay. An explicit override wins;
+ * otherwise the version comes only from the shell runtime detector. Stored context
+ * is never reused as a compatibility fact: if detection fails, the version stays
+ * unknown instead of being silently replaced by a Desktop or historical value.
+ */
+export async function resolveRuntimeCompatibility(
   options: MarketplaceCommonOptions,
-  persistOverride: boolean,
-): Promise<MarketplaceContext> {
+): Promise<{ context: MarketplaceContext; runtime: ShellRuntimeResult }> {
   const env = options.env ?? process.env;
-  const installed = await loadInstalled(env);
-  const detected = options.detection === undefined ? undefined : contextFromDetection(options.detection);
-  const shellVersion = options.compatibility?.shellVersion !== undefined
-    ? options.compatibility.shellVersion
-    : detected?.shellVersion ?? installed.context.shellVersion;
-  const uiBuild = options.compatibility?.uiBuild !== undefined
-    ? options.compatibility.uiBuild
-    : installed.context.uiBuild;
+  const override = options.compatibility;
+  const sourceUrl = options.shellSourceUrl ??
+    options.detection?.installation?.shellSourceUrl ??
+    resolveShellSourceUrl({ env });
+  let runtime: ShellRuntimeResult;
+  if (override?.shellVersion !== undefined || override?.uiBuild !== undefined) {
+    runtime = {
+      status: "override",
+      message: `Compatibility context supplied explicitly (shell ${override.shellVersion ?? "unknown"}, build ${override.uiBuild ?? "unknown"})`,
+      shellVersion: override.shellVersion ?? null,
+      uiBuild: override.uiBuild ?? null,
+      sourceUrl,
+      evidence: { htmlSha256: null, bundleSha256: null },
+      warnings: [],
+    };
+  } else {
+    runtime = await detectShellRuntime({
+      env,
+      sourceUrl,
+      ...(options.shellFetcher ? { fetcher: options.shellFetcher } : {}),
+    });
+  }
+  const detected = runtime.status !== "unknown";
+  const shellVersion = detected ? runtime.shellVersion : null;
+  const uiBuild = detected ? runtime.uiBuild : null;
 
   if (shellVersion !== null && !parseVersion(shellVersion)) {
     throw new MarketplaceValidationError(`invalid shell version in compatibility context: ${shellVersion}`);
@@ -156,13 +181,26 @@ export async function resolveCompatibilityContext(
     throw new MarketplaceValidationError(`invalid UI build in compatibility context: ${uiBuild}`);
   }
 
-  const context: MarketplaceContext = {
-    version: MARKETPLACE_SCHEMA_VERSION,
-    shellVersion,
-    uiBuild,
-    updatedAt: new Date().toISOString(),
+  return {
+    context: {
+      version: MARKETPLACE_SCHEMA_VERSION,
+      shellVersion,
+      uiBuild,
+      updatedAt: new Date().toISOString(),
+    },
+    runtime,
   };
-  if (persistOverride && options.compatibility !== undefined) {
+}
+
+/** Resolves the detector-shaped context for install/update, optionally persisting it. */
+export async function resolveCompatibilityContext(
+  options: MarketplaceCommonOptions,
+  persist: boolean,
+): Promise<MarketplaceContext> {
+  const env = options.env ?? process.env;
+  const { context } = await resolveRuntimeCompatibility(options);
+  if (persist && options.compatibility !== undefined) {
+    const installed = await loadInstalled(env);
     await writeInstalled({ ...installed, context }, env);
   }
   return context;

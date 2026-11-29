@@ -24,6 +24,7 @@ import {
 } from "@stremiox/doctor";
 import {
   defaultShortcutPaths,
+  detectShellRuntime,
   detectStremioInstallation,
   type DetectionResult,
 } from "@stremiox/detector";
@@ -612,7 +613,8 @@ function printShowResult(result: MarketplaceShowResult): void {
     ? "local catalog"
     : `${entry.provenance.source} (${entry.provenance.trust}, ${entry.provenance.signatureCount} signature(s), digest ${entry.provenance.catalogDigest}, fetched ${entry.provenance.fetchedAt})`;
   process.stdout.write(`Trust: ${entry.trust}  Origin: ${origin}  Digest: ${result.digest}\n`);
-  process.stdout.write(`Compatibility: ${entry.compatibility.stremioShellRange} / ui=${entry.compatibility.stremioUiBuild ?? "any"}\n`);
+  process.stdout.write(`Compatibility: ${entry.compatibility.stremioShellRange} / ui=${entry.compatibility.stremioUiBuild ?? "any"}  status=${result.compatibilityStatus}\n`);
+  process.stdout.write(`Detected shell: ${result.shellVersion ?? "unknown"}  build=${result.shellBuild ?? "unknown"}\n`);
   process.stdout.write(`Installed version: ${result.installedVersion ?? "not installed"}\n`);
   if (entry.changelog) process.stdout.write(`Changelog: ${entry.changelog}\n`);
   for (const dependency of result.dependencies) {
@@ -1056,6 +1058,16 @@ function marketplaceContext(parsed: MarketplaceArgs): {
     ...(parsed.shellVersion !== undefined ? { shellVersion: parsed.shellVersion } : {}),
     ...(parsed.uiBuild !== undefined ? { uiBuild: parsed.uiBuild } : {}),
   };
+}
+
+/** Detects the served WebUI/Shell version from the same source used by the overlay. */
+async function detectShellForCli() {
+  const detection = await detectStremioInstallation();
+  return detectShellRuntime({
+    ...(detection.installation?.shellSourceUrl
+      ? { sourceUrl: detection.installation.shellSourceUrl }
+      : {}),
+  });
 }
 
 async function resolvePublicKey(value: string): Promise<string> {
@@ -1593,17 +1605,22 @@ async function serveOverlay(): Promise<number> {
       ? Number(backendRaw)
       : null;
   const uiBuild = process.env.STREMIOX_OVERLAY_UI_BUILD ?? DEFAULT_UI_BUILD;
-  const detection = await detectStremioInstallation();
-  if (detection.status === "found" && detection.installation?.version) {
+  const shellRuntime = await detectShellForCli();
+  if (shellRuntime.shellVersion) {
+    if (shellRuntime.uiBuild && shellRuntime.uiBuild !== uiBuild) {
+      process.stderr.write(
+        `Overlay UI build ${uiBuild} differs from detected shell build ${shellRuntime.uiBuild}\n`,
+      );
+    }
     const context = await writeThemeContext({
-      shellVersion: detection.installation.version,
+      shellVersion: shellRuntime.shellVersion,
       uiBuild,
     });
     if (context.status !== "ok") {
       process.stderr.write(`Theme compatibility context was not updated: ${context.message}\n`);
     }
     const extensionContext = await writeExtensionContext({
-      shellVersion: detection.installation.version,
+      shellVersion: shellRuntime.shellVersion,
       uiBuild,
     });
     if (extensionContext.status !== "ok") {
@@ -1611,6 +1628,8 @@ async function serveOverlay(): Promise<number> {
         `Extension compatibility context was not updated: ${extensionContext.message}\n`,
       );
     }
+  } else {
+    process.stderr.write(`${shellRuntime.message}\n`);
   }
   const handle = createOverlayServer({
     host: "127.0.0.1",
@@ -1708,16 +1727,15 @@ async function handleThemes(args: readonly string[]): Promise<number> {
 
   if (subcommand === "install") {
     const parsed = parsePackageInstallArgs(rest, "themes");
-    const detection = await detectStremioInstallation();
-    const shellVersion = parsed.shellVersion ??
-      (detection.status === "found" ? detection.installation?.version ?? null : null);
+    const runtime = parsed.shellVersion === undefined ? await detectShellForCli() : undefined;
+    const shellVersion = parsed.shellVersion ?? runtime?.shellVersion ?? null;
     if (!shellVersion) {
       return emitOperation(
         fail(
           "incompatible",
           parsed.shellVersion
             ? `Invalid theme shell version: ${parsed.shellVersion}`
-            : detection.message,
+            : runtime?.message ?? "Stremio shell version could not be detected",
         ),
         parsed.json,
       );
@@ -1726,7 +1744,7 @@ async function handleThemes(args: readonly string[]): Promise<number> {
       source: parsed.source ?? "",
       compatibility: {
         shellVersion,
-        uiBuild: parsed.uiBuild ?? DEFAULT_UI_BUILD,
+        uiBuild: parsed.uiBuild ?? runtime?.uiBuild ?? DEFAULT_UI_BUILD,
       },
     });
     return emitOperation(result, parsed.json, printThemeInstallResult);
@@ -1777,16 +1795,15 @@ async function handleExtensions(args: readonly string[]): Promise<number> {
 
   if (subcommand === "install") {
     const parsed = parsePackageInstallArgs(rest, "extensions");
-    const detection = await detectStremioInstallation();
-    const shellVersion = parsed.shellVersion ??
-      (detection.status === "found" ? detection.installation?.version ?? null : null);
+    const runtime = parsed.shellVersion === undefined ? await detectShellForCli() : undefined;
+    const shellVersion = parsed.shellVersion ?? runtime?.shellVersion ?? null;
     if (!shellVersion) {
       return emitOperation(
         fail(
           "incompatible",
           parsed.shellVersion
             ? `Invalid extension shell version: ${parsed.shellVersion}`
-            : detection.message,
+            : runtime?.message ?? "Stremio shell version could not be detected",
         ),
         parsed.json,
       );
@@ -1795,7 +1812,7 @@ async function handleExtensions(args: readonly string[]): Promise<number> {
       source: parsed.source ?? "",
       compatibility: {
         shellVersion,
-        uiBuild: parsed.uiBuild ?? DEFAULT_UI_BUILD,
+        uiBuild: parsed.uiBuild ?? runtime?.uiBuild ?? DEFAULT_UI_BUILD,
       },
     });
     return emitOperation(result, parsed.json, printExtensionInstallResult);

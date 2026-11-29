@@ -1,4 +1,4 @@
-import type { DetectionResult } from "@stremiox/detector";
+import type { DetectionResult, ShellFetcher } from "@stremiox/detector";
 
 /** Marketplace schema shared by local catalogs and signed remote catalogs. */
 export const MARKETPLACE_SCHEMA_VERSION = 1;
@@ -324,6 +324,7 @@ export interface ResolvedPackage {
   manifest: import("@stremiox/themes").ThemeManifest | import("@stremiox/extensions").ExtensionManifest;
   /** Absolute paths of screenshots, resolved inside the package directory. */
   screenshotPaths: string[];
+  compatibilityStatus: "compatible" | "incompatible" | "unknown";
   compatibilityIssues: string[];
   digest: string;
 }
@@ -345,6 +346,10 @@ export interface MarketplaceCommonOptions extends MarketplaceFetchOptions {
   };
   /** Optional read-only detector result supplied by a caller; never discovered implicitly. */
   detection?: DetectionResult;
+  /** Exact shell channel to inspect; otherwise resolved from detection/env/default. */
+  shellSourceUrl?: string;
+  /** Test seam for shell asset reads; production uses the detector's fetcher. */
+  shellFetcher?: ShellFetcher;
 }
 
 export interface InstallOptions extends MarketplaceCommonOptions {
@@ -415,6 +420,9 @@ export interface MarketplaceShowResult {
     version: string;
     available: boolean;
   }>;
+  compatibilityStatus: "compatible" | "incompatible" | "unknown";
+  shellVersion: string | null;
+  shellBuild: string | null;
   compatibilityIssues: string[];
   digest: string;
 }
@@ -429,6 +437,11 @@ export interface MarketplaceEntryDetails {
     version: string;
     available: boolean;
   }>;
+  compatibilityStatus: "compatible" | "incompatible" | "unknown";
+  shellVersion: string | null;
+  shellBuild: string | null;
+  shellSourceUrl: string;
+  shellDetectionMessage: string;
   compatibilityIssues: string[];
 }
 

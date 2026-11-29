@@ -17,6 +17,7 @@ import {
 import {
   cleanup,
   envFor,
+  fixtureShellFetcher,
   makeRoot,
   readAudit,
   readRegistry,
@@ -35,14 +36,14 @@ test("install verifies integrity, orders dependencies and delegates to package A
     await writeCatalog(env, [main, dependency, extension]);
     await writeContext(env);
 
-    const result = await installFromCatalog("main-theme", { env, confirmed: true });
+    const result = await installFromCatalog("main-theme", { env, confirmed: true, shellFetcher: fixtureShellFetcher() });
     assert.equal(result.status, "ok", result.message);
     assert.deepEqual(result.data?.order.map((item) => item.id), ["dep-base", "main-theme"]);
     assert.equal((await readRegistry(env)).packages.length, 2);
     assert.ok((await readdir(getThemeDirectory("dep-base", env))).includes("manifest.json"));
     assert.ok((await readdir(getThemeDirectory("main-theme", env))).includes("theme.css"));
 
-    const extensionResult = await installFromCatalog("sample-ext", { env, confirmed: true });
+    const extensionResult = await installFromCatalog("sample-ext", { env, confirmed: true, shellFetcher: fixtureShellFetcher() });
     assert.equal(extensionResult.status, "ok", extensionResult.message);
     assert.ok((await readdir(getExtensionDirectory("sample-ext", env))).includes("manifest.json"));
     assert.equal((await readRegistry(env)).packages.length, 3);
@@ -63,7 +64,7 @@ test("install rejects tampered integrity before any state mutation", async () =>
     await writeCatalog(env, [entry]);
     await writeContext(env);
 
-    const result = await installFromCatalog("tampered-theme", { env, confirmed: true });
+    const result = await installFromCatalog("tampered-theme", { env, confirmed: true, shellFetcher: fixtureShellFetcher() });
     assert.equal(result.status, "incompatible", result.message);
     assert.match(result.message, /integrity mismatch/);
     assert.equal((await readRegistry(env)).packages.length, 0);
@@ -86,7 +87,11 @@ test("install rejects packages outside the detector compatibility context", asyn
     await writeCatalog(env, [entry]);
     await writeContext(env, "4.3.0", "test-build");
 
-    const result = await installFromCatalog("incompat-theme", { env, confirmed: true });
+    const result = await installFromCatalog("incompat-theme", {
+      env,
+      confirmed: true,
+      shellFetcher: fixtureShellFetcher("4.3.0"),
+    });
     assert.equal(result.status, "incompatible", result.message);
     assert.match(result.message, /requires Stremio/);
     assert.equal((await readRegistry(env)).packages.length, 0);
@@ -121,13 +126,13 @@ test("remove delegates to the uninstall API and preserves .trash recovery", asyn
     const entry = await writeFixture(root, env, "removable-theme");
     await writeCatalog(env, [entry]);
     await writeContext(env);
-    assert.equal((await installFromCatalog("removable-theme", { env, confirmed: true })).status, "ok");
+    assert.equal((await installFromCatalog("removable-theme", { env, confirmed: true, shellFetcher: fixtureShellFetcher() })).status, "ok");
 
     const denied = await removeFromCatalog("removable-theme", { env });
     assert.equal(denied.status, "cancelled");
     assert.equal((await readRegistry(env)).packages.length, 1);
 
-    const removed = await removeFromCatalog("removable-theme", { env, confirmed: true });
+    const removed = await removeFromCatalog("removable-theme", { env, confirmed: true, shellFetcher: fixtureShellFetcher() });
     assert.equal(removed.status, "ok", removed.message);
     assert.match(removed.data?.recoveredAt ?? "", /\.trash/);
     assert.equal((await readRegistry(env)).packages.length, 0);
@@ -146,20 +151,24 @@ test("update --check is read-only and a confirmed update swaps to the new versio
     const v1 = await writeFixture(root, env, "updatable", { version: "1.0.0" });
     await writeCatalog(env, [v1]);
     await writeContext(env);
-    assert.equal((await installFromCatalog("updatable", { env, confirmed: true })).status, "ok");
+    assert.equal((await installFromCatalog("updatable", { env, confirmed: true, shellFetcher: fixtureShellFetcher() })).status, "ok");
 
     const beforeRegistry = JSON.stringify(await readRegistry(env));
     const beforeAudit = (await readAudit(env)).length;
     const v11 = await writeFixture(root, env, "updatable", { version: "1.1.0" });
     await writeCatalog(env, [v1, v11]);
-    const check = await updateFromCatalog("updatable", { env, checkOnly: true });
+    const check = await updateFromCatalog("updatable", {
+      env,
+      checkOnly: true,
+      shellFetcher: fixtureShellFetcher(),
+    });
     assert.equal(check.status, "ok", check.message);
     assert.equal(check.data?.updateAvailable, true);
     assert.equal(check.data?.applied, false);
     assert.equal(JSON.stringify(await readRegistry(env)), beforeRegistry);
     assert.equal((await readAudit(env)).length, beforeAudit);
 
-    const updated = await updateFromCatalog("updatable", { env, confirmed: true });
+    const updated = await updateFromCatalog("updatable", { env, confirmed: true, shellFetcher: fixtureShellFetcher() });
     assert.equal(updated.status, "ok", updated.message);
     assert.equal(updated.data?.applied, true);
     assert.equal((await readRegistry(env)).packages[0]?.version, "1.1.0");
@@ -175,7 +184,11 @@ test("update --check is read-only and a confirmed update swaps to the new versio
     assert.equal(last.fromVersion, "1.0.0");
     assert.equal(last.toVersion, "1.1.0");
 
-    const secondCheck = await updateFromCatalog("updatable", { env, checkOnly: true });
+    const secondCheck = await updateFromCatalog("updatable", {
+      env,
+      checkOnly: true,
+      shellFetcher: fixtureShellFetcher(),
+    });
     assert.equal(secondCheck.data?.updateAvailable, false);
   } finally {
     await cleanup(root);
@@ -189,7 +202,7 @@ test("update rolls back to the previous version when the new install fails", asy
     const v1 = await writeFixture(root, env, "rollback-theme", { version: "1.0.0" });
     await writeCatalog(env, [v1]);
     await writeContext(env);
-    assert.equal((await installFromCatalog("rollback-theme", { env, confirmed: true })).status, "ok");
+    assert.equal((await installFromCatalog("rollback-theme", { env, confirmed: true, shellFetcher: fixtureShellFetcher() })).status, "ok");
 
     // Integrity and compatibility are valid, but installTheme rejects oversized CSS.
     const v2 = await writeFixture(root, env, "rollback-theme", {
@@ -197,7 +210,7 @@ test("update rolls back to the previous version when the new install fails", asy
       largeCss: true,
     });
     await writeCatalog(env, [v1, v2]);
-    const failed = await updateFromCatalog("rollback-theme", { env, confirmed: true });
+    const failed = await updateFromCatalog("rollback-theme", { env, confirmed: true, shellFetcher: fixtureShellFetcher() });
     assert.equal(failed.status, "error", failed.message);
     assert.match(failed.message, /rolled back to 1\.0\.0/);
 

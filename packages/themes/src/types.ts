@@ -34,6 +34,7 @@ export interface ThemeContextUpdate {
 
 export interface ThemeCompatibilityReport {
   compatible: boolean;
+  status: "compatible" | "incompatible" | "unknown";
   issues: string[];
 }
 

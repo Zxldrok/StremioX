@@ -659,7 +659,9 @@ export async function validatePackage(
     ? checkThemeCompatibility(manifest as ReturnType<typeof parseThemeManifest>, context)
     : checkExtensionCompatibility(manifest as ReturnType<typeof parseExtensionManifest>, context);
   if (!compatibility.compatible && options.enforceCompatibility !== false) {
-    throw new MarketplaceValidationError(`incompatible: ${compatibility.issues.join("; ")}`);
+    const detail = compatibility.issues.join("; ");
+    if (compatibility.status === "unknown") throw new Error(`unknown compatibility: ${detail}`);
+    throw new MarketplaceValidationError(`incompatible: ${detail}`);
   }
 
   return {
@@ -669,6 +671,7 @@ export async function validatePackage(
     screenshotPaths: entry.screenshots.map((screenshot) =>
       path.resolve(root, ...screenshot.split("/")),
     ),
+    compatibilityStatus: compatibility.status,
     compatibilityIssues: compatibility.issues,
     digest: await entryDigest(entry),
   };

@@ -5,3 +5,4 @@ export * from "./shortcut.js";
 export * from "./versioninfo.js";
 export * from "./validation.js";
 export * from "./detect.js";
+export * from "./shell.js";
