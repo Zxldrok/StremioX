@@ -1,9 +1,15 @@
 # StremioX
 
+<div align="center">
+
+![StremioX — a reversible customization layer for Stremio Desktop](docs/assets/stremiox-banner.png)
+
 ![CI](https://github.com/Zxldrok/StremioX/actions/workflows/ci.yml/badge.svg)
 ![Version](https://img.shields.io/badge/version-0.2.0-blue.svg)
 ![Platform](https://img.shields.io/badge/platform-Windows-0078D6.svg)
 ![License](https://img.shields.io/badge/license-MIT-green.svg)
+
+</div>
 
 **A reversible customization layer for the official Stremio Desktop app on Windows.**
 
