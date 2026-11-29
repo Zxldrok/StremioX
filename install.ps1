@@ -167,6 +167,7 @@ function Resolve-ReleaseArtifact {
     $resolved = (Resolve-Path -LiteralPath $ReleaseZip).Path
     return [pscustomobject]@{
       Path    = $resolved
+      Name    = Split-Path -Leaf $resolved
       Hash    = "$resolved.sha256"
       Url     = $null
       HashUrl = $null
@@ -175,9 +176,13 @@ function Resolve-ReleaseArtifact {
 
   if ($ReleaseZipUrl) {
     $hashUrl = $null
-    if ($ReleaseZipUrl -match '\.zip$') { $hashUrl = "$ReleaseZipUrl.sha256" }
+    if ($ReleaseZipUrl -match '\.zip(\?|$)') { $hashUrl = "$ReleaseZipUrl.sha256" }
+    try { $assetName = [IO.Path]::GetFileName(([uri]$ReleaseZipUrl).AbsolutePath) }
+    catch { $assetName = 'stremiox-release.zip' }
+    if (-not $assetName) { $assetName = 'stremiox-release.zip' }
     return [pscustomobject]@{
       Path    = $null
+      Name    = $assetName
       Hash    = $null
       Url     = $ReleaseZipUrl
       HashUrl = $hashUrl
@@ -208,6 +213,7 @@ function Resolve-ReleaseArtifact {
   Write-Step "Using release $($release.tag_name)"
   return [pscustomobject]@{
     Path    = $null
+    Name    = $expectedAsset
     Hash    = $null
     Url     = $asset.browser_download_url
     HashUrl = $hashUrl
@@ -284,7 +290,7 @@ function Resolve-NodeExecutable {
 
 $artifact = Resolve-ReleaseArtifact
 $zipPath = $artifact.Path
-if (-not $zipPath) { $zipPath = Join-Path $TempDir 'stremiox-release.zip' }
+if (-not $zipPath) { $zipPath = Join-Path $TempDir $artifact.Name }
 if (-not $artifact.Path) { Save-Download -Url $artifact.Url -Destination $zipPath }
 
 $archiveName = Split-Path -Leaf $zipPath
