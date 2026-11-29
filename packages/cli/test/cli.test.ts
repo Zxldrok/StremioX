@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -35,7 +35,7 @@ async function runCli(args: readonly string[], env: NodeJS.ProcessEnv = {}): Pro
 test("exposes a stable CLI version", async () => {
   const result = await runCli(["--version"]);
   assert.equal(result.code, 0, result.stderr);
-  assert.equal(result.stdout.trim(), "0.2.1");
+  assert.equal(result.stdout.trim(), "0.2.2");
 });
 
 test("checks for releases through an injectable version endpoint", async () => {
@@ -56,7 +56,7 @@ test("checks for releases through an injectable version endpoint", async () => {
     };
   };
   assert.equal(payload.status, "ok");
-  assert.equal(payload.data.currentVersion, "0.2.1");
+  assert.equal(payload.data.currentVersion, "0.2.2");
   assert.equal(payload.data.latestVersion, "9.9.9");
   assert.equal(payload.data.updateAvailable, true);
   assert.equal(payload.data.checkOnly, true);
@@ -83,7 +83,7 @@ test("doctor runs offline in an isolated environment without exposing secrets", 
     };
     assert.equal(payload.status, "ok");
     assert.equal(payload.data.mode, "offline");
-    assert.equal(payload.data.version, "0.2.1");
+    assert.equal(payload.data.version, "0.2.2");
     const ids = payload.data.checks.map((check) => check.id);
     for (const required of ["version", "stremio", "patch", "backups", "overlay", "marketplace", "sources", "install", "update"]) {
       assert.ok(ids.includes(required), `missing doctor check: ${required}`);
@@ -107,7 +107,7 @@ test("doctor text output is readable", async () => {
       LOCALAPPDATA: path.join(root, "localappdata"),
     });
     assert.equal(result.code, 0, result.stderr);
-    assert.match(result.stdout, /StremioX doctor 0\.2\.1 \(offline\)/);
+    assert.match(result.stdout, /StremioX doctor 0\.2\.2 \(offline\)/);
     assert.match(result.stdout, /Summary: \d+ pass/);
   } finally {
     await rm(root, { recursive: true, force: true, maxRetries: 8, retryDelay: 50 }).catch(
@@ -143,11 +143,121 @@ test("marketplace sources audit is read-only and works offline", async () => {
   }
 });
 
-test("help advertises doctor and source audit", async () => {
+test("help advertises doctor, source audit and completion", async () => {
   const result = await runCli(["--help"]);
   assert.equal(result.code, 0, result.stderr);
   assert.match(result.stdout, /stremiox doctor/);
   assert.match(result.stdout, /marketplace sources audit/);
+  assert.match(result.stdout, /stremiox completion powershell/);
+});
+
+test("completion powershell emits a static, offline completer", async () => {
+  const result = await runCli(["completion", "powershell"]);
+  assert.equal(result.code, 0, result.stderr);
+  assert.match(result.stdout, /Register-ArgumentCompleter -Native -CommandName 'stremiox'/);
+  for (const token of [
+    "__root", "completion", "marketplace.sources.audit", "--offline",
+    "managed-launcher", "shortcut-arguments",
+  ]) {
+    assert.ok(result.stdout.includes(token), `missing completion token: ${token}`);
+  }
+  assert.doesNotMatch(result.stdout, /Invoke-WebRequest|iwr |curl|https:\/\//);
+  assert.doesNotMatch(result.stdout, /ghp_|github_pat_|BEGIN .*PRIVATE KEY/);
+});
+
+test("completion pwsh alias emits the same script", async () => {
+  const result = await runCli(["completion", "pwsh"]);
+  assert.equal(result.code, 0, result.stderr);
+  const primary = await runCli(["completion", "powershell"]);
+  assert.equal(result.stdout, primary.stdout);
+});
+
+test("completion rejects unsupported shells and unexpected arguments", async () => {
+  const unsupported = await runCli(["completion", "bash"]);
+  assert.equal(unsupported.code, 2);
+  assert.match(unsupported.stdout, /Unsupported completion shell: bash/);
+  const extra = await runCli(["completion", "powershell", "--json"]);
+  assert.equal(extra.code, 2);
+  assert.match(extra.stdout, /Unexpected completion arguments/);
+});
+
+test("completion help is available without writing anything", async () => {
+  const result = await runCli(["completion", "--help"]);
+  assert.equal(result.code, 0, result.stderr);
+  assert.match(result.stdout, /stremiox completion powershell/);
+  assert.doesNotMatch(result.stdout, /Register-ArgumentCompleter/);
+});
+
+test("generated PowerShell completer is syntactically valid", async () => {
+  if (process.platform !== "win32") return;
+  const root = await mkdtemp(path.join(os.tmpdir(), "stremiox-completion-"));
+  try {
+    const generated = await runCli(["completion", "powershell"]);
+    assert.equal(generated.code, 0, generated.stderr);
+    const file = path.join(root, "stremiox.completion.ps1");
+    await writeFile(file, generated.stdout, "utf8");
+    const escaped = file.replace(/'/g, "''");
+    const command =
+      "$tokens = $null; $errors = $null; " +
+      `[void][System.Management.Automation.Language.Parser]::ParseFile('${escaped}', [ref]$tokens, [ref]$errors); ` +
+      "if ($errors.Count -gt 0) { $errors | ForEach-Object { $_.Message }; exit 1 }";
+    try {
+      await execFileAsync("powershell.exe", ["-NoProfile", "-Command", command]);
+    } catch (error) {
+      assert.fail(`PowerShell parser rejected the generated completer: ${String(error)}`);
+    }
+  } finally {
+    await rm(root, { recursive: true, force: true, maxRetries: 8, retryDelay: 50 }).catch(
+      () => undefined,
+    );
+  }
+});
+
+test("generated PowerShell completer resolves commands, flags and values", async () => {
+  if (process.platform !== "win32") return;
+  const root = await mkdtemp(path.join(os.tmpdir(), "stremiox-completion-"));
+  try {
+    const generated = await runCli(["completion", "powershell"]);
+    assert.equal(generated.code, 0, generated.stderr);
+    const completionFile = path.join(root, "stremiox.completion.ps1");
+    await writeFile(completionFile, generated.stdout, "utf8");
+    const escaped = completionFile.replace(/'/g, "''");
+    const qa = [
+      "$ErrorActionPreference = 'Stop'",
+      `. '${escaped}'`,
+      "function Get-StremioXTestItems([string]$line) {",
+      "  $result = TabExpansion2 -inputScript $line -cursorColumn $line.Length",
+      "  return @($result.CompletionMatches | ForEach-Object { $_.CompletionText })",
+      "}",
+      "foreach ($case in @(",
+      "  'stremiox back',",
+      "  'stremiox marketplace sour',",
+      "  'stremiox apply --strategy man',",
+      "  'stremiox doctor --o',",
+      "  'stremiox completion pow'",
+      ")) {",
+      "  Write-Output (\"CASE {0}: {1}\" -f $case, ((Get-StremioXTestItems $case) -join ','))",
+      "}",
+    ].join("\n");
+    const qaFile = path.join(root, "qa.ps1");
+    await writeFile(qaFile, qa, "utf8");
+    const { stdout } = await execFileAsync("powershell.exe", [
+      "-NoProfile",
+      "-ExecutionPolicy",
+      "Bypass",
+      "-File",
+      qaFile,
+    ]);
+    assert.match(stdout, /CASE stremiox back: backup/);
+    assert.match(stdout, /CASE stremiox marketplace sour: sources/);
+    assert.match(stdout, /CASE stremiox apply --strategy man: managed-launcher/);
+    assert.match(stdout, /CASE stremiox doctor --o: --offline/);
+    assert.match(stdout, /CASE stremiox completion pow: powershell/);
+  } finally {
+    await rm(root, { recursive: true, force: true, maxRetries: 8, retryDelay: 50 }).catch(
+      () => undefined,
+    );
+  }
 });
 
 test("install requires explicit confirmation before touching Stremio", async () => {

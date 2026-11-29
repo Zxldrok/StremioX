@@ -93,8 +93,18 @@ stremiox uninstall --confirm           # restore the patch and stop the overlay
 | `themes list \| install \| enable \| disable \| uninstall` | Implemented |
 | `extensions list \| install \| enable \| disable \| uninstall` | Implemented |
 | `marketplace browse \| show \| overview \| install \| update \| remove \| sources \| sources audit` | Implemented — `market` is an alias |
+| `completion powershell` / `completion pwsh` | Implemented in the source tree — static offline completer, planned for `0.2.2` (not yet published) |
 
-Do not rely on commands marked **Planned**.
+Do not rely on commands marked **Planned**. The published `v0.2.1` installer does not include `completion`; it will be available after `v0.2.2` is released.
+
+To enable completion from a source checkout or a future `0.2.2` install:
+
+```powershell
+stremiox completion powershell | Set-Content -Encoding UTF8 (Join-Path $HOME 'Documents/WindowsPowerShell/stremiox.completion.ps1')
+. (Join-Path $HOME 'Documents/WindowsPowerShell/stremiox.completion.ps1')
+```
+
+The generated script is static and offline: it never calls `stremiox`, opens a socket, reads StremioX state or writes `$PROFILE`.
 
 </details>
 
@@ -193,8 +203,9 @@ Workspace packages:
 - Install and update accept only the exact `stremiox-<version>-windows-x64.zip` asset plus its `.sha256` sidecar.
 - Release archives are deterministic: recognized text files are normalized to LF, entries are sorted and `MANIFEST.json` records every embedded digest. Signed marketplace bytes are never rewritten.
 - Diagnostics never repair state, fetch artifacts or emit tokens, credentials or file contents.
+- PowerShell completion is generated locally from literal CLI metadata; it never calls the network, reads state or modifies a shell profile.
 
-The full validation record is in `docs/STATUS.md`, `docs/PHASE14_STABILITY.md` and `docs/PHASE15_PRODUCT_POLISH.md`.
+The full validation record is in `docs/STATUS.md`, `docs/PHASE14_STABILITY.md`, `docs/PHASE15_PRODUCT_POLISH.md` and `docs/PHASE16_POWERSHELL_COMPLETION.md`.
 
 ---
 
@@ -230,6 +241,7 @@ pnpm cli -- --help
 | [Status](docs/STATUS.md) | Implemented features, test totals and safety checks |
 | [Phase 14 stability](docs/PHASE14_STABILITY.md) | Release, self-update and control panel verification |
 | [Phase 15 product polish](docs/PHASE15_PRODUCT_POLISH.md) | Doctor, deterministic release, panel polish, site and marketplace curation |
+| [Phase 16 PowerShell completion](docs/PHASE16_POWERSHELL_COMPLETION.md) | Static offline command/flag/value completion and validation |
 | [Marketplace publishers](docs/MARKETPLACE_PUBLISHERS.md) | Catalog signing, `featured` and source auditing |
 | [Local UI overlay](docs/PHASE8_LOCAL_UI_OVERLAY.md) | Overlay and proxy design |
 | [Themes](docs/PHASE9_THEMES.md) | Manifest format and composition |
@@ -243,7 +255,7 @@ pnpm cli -- --help
 
 ## Status
 
-Phases 1–15 are implemented and verified, including `doctor`. StremioX currently targets Windows x64 and has been validated against Stremio Desktop `4.4.181`.
+Phases 1–15 are implemented and verified, including `doctor`. Phase 16 (PowerShell completion) is implemented and tested in the source tree for the unpublished `0.2.2` version. StremioX currently targets Windows x64 and has been validated against Stremio Desktop `4.4.181`.
 
 ## License
 

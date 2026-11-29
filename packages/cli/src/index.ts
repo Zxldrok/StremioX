@@ -92,6 +92,7 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { powershellCompletionScript } from "./completion.js";
 import {
   applyPatch,
   readActivePatch,
@@ -147,6 +148,8 @@ Usage:
   stremiox marketplace sources add <name> <url> --confirm [--key-id <id> --public-key <pem|@file>] [--public-keys <json|@file>] [--trust <community|verified>] [--min-signatures <n>] [--priority <n>] [--label <text>] [--homepage <url>] [--json]
   stremiox marketplace sources remove <name> --confirm [--json]
   stremiox marketplace sources refresh [--json]
+  stremiox completion powershell
+  stremiox completion pwsh
 
   'market' is an alias for 'marketplace'. Catalogs fetch only on explicit refresh; browsing uses verified cached snapshots. Install/update may download verified package bytes.
 
@@ -184,9 +187,7 @@ Implemented commands:
   marketplace update        Update an installed package or check cached catalogs for updates
   marketplace remove        Uninstall a package through the recovery-preserving API
   marketplace sources       Manage signed sources and explicitly refresh verified snapshots
-
-Planned commands (not implemented):
-  doctor
+  completion powershell     Print a static PowerShell argument completer (pwsh is an alias)
 `;
 
 interface CreateBackupArgs {
@@ -1913,6 +1914,29 @@ async function handleMarketplace(args: readonly string[]): Promise<number> {
   return 2;
 }
 
+function handleCompletion(args: readonly string[]): number {
+  const [shell, ...rest] = args;
+  if (shell === undefined || shell === "--help" || shell === "-h") {
+    process.stdout.write(
+      "StremioX completion\n\nUsage:\n" +
+      "  stremiox completion powershell   Print a static PowerShell completer to stdout\n" +
+      "  stremiox completion pwsh         Alias for powershell\n\n" +
+      "The generated script is offline: it does not modify $PROFILE, read StremioX state or contact a URL.\n",
+    );
+    return 0;
+  }
+  if (shell !== "powershell" && shell !== "pwsh") {
+    process.stdout.write(`Unsupported completion shell: ${shell}. Available: powershell, pwsh.\n`);
+    return 2;
+  }
+  if (rest.length > 0) {
+    process.stdout.write(`Unexpected completion arguments: ${rest.join(" ")}\n`);
+    return 2;
+  }
+  process.stdout.write(powershellCompletionScript());
+  return 0;
+}
+
 async function run(argv: readonly string[]): Promise<number> {
   const [command, ...rest] = argv;
 
@@ -1939,6 +1963,7 @@ async function run(argv: readonly string[]): Promise<number> {
   if (command === "themes" || command === "theme") return handleThemes(rest);
   if (command === "extensions" || command === "extension") return handleExtensions(rest);
   if (command === "marketplace" || command === "market") return handleMarketplace(rest);
+  if (command === "completion") return handleCompletion(rest);
 
   process.stdout.write(`Command not implemented: ${command}\n\n`);
   printHelp();
