@@ -2,10 +2,11 @@
 
 <div align="center">
 
-![StremioX — a reversible customization layer for Stremio Desktop](docs/assets/stremiox-banner.png)
+![StremioX — a reversible customization layer for Stremio Desktop (dark)](docs/assets/stremiox-banner.png#gh-dark-mode-only)
+![StremioX — a reversible customization layer for Stremio Desktop (light)](docs/assets/stremiox-banner-light.png#gh-light-mode-only)
 
 ![CI](https://github.com/Zxldrok/StremioX/actions/workflows/ci.yml/badge.svg)
-![Version](https://img.shields.io/badge/version-0.2.0-blue.svg)
+![Version](https://img.shields.io/github/v/release/Zxldrok/StremioX?label=version&color=blue)
 ![Platform](https://img.shields.io/badge/platform-Windows-0078D6.svg)
 ![License](https://img.shields.io/badge/license-MIT-green.svg)
 
