@@ -2,7 +2,7 @@
   "name": "stremiox",
   "version": "0.2.0",
   "private": true,
-  "description": "Customization toolkit for official Stremio Desktop on Windows",
+  "description": "Reversible customization layer for official Stremio Desktop on Windows: themes, sandboxed extensions, signed marketplace and an integrated control panel",
   "license": "MIT",
   "packageManager": "pnpm@11.29.0",
   "engines": {
