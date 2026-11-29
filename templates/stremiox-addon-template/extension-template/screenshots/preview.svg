@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" width="640" height="360">
+  <rect width="640" height="360" fill="#14131c"/>
+  <circle cx="320" cy="160" r="72" fill="#9a7cff"/>
+  <text x="320" y="285" fill="#f2f0f7" font-family="sans-serif" font-size="28" text-anchor="middle">StremioX creator template</text>
+</svg>

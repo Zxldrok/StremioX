@@ -59,3 +59,11 @@ The envelope digest is reported by the validator and should be recorded in relea
 - Never change a published version's bytes under the same URL; publish a new version instead.
 - A `featured` flag is a publisher statement inside the signed catalog, not a local GUI preference.
 - Keep the published ZIP and SHA-256 sidecar rules intact for release assets; marketplace packages are separate artifacts and cannot replace them.
+
+## 6. Community submissions
+
+Community creators do not edit this catalog directly. They publish a tagged GitHub repository containing `manifest.json`, `stremiox.json` and the hashed files, then open a pull request in `Zxldrok/StremioX-Marketplace` with `submissions/<id>@<version>.json`. That submission contains only `schemaVersion`, `id`, `version` and `rawBaseUrl`; trust, validation, provenance, file URLs, hashes and `featured` are never accepted from a creator.
+
+GitHub Actions uses `tools/build-community-catalog.mjs` and `tools/validate-creator-submission.mjs` to fetch the raw GitHub bytes, verify every SHA-256 hash, revalidate both manifests and the extension sandbox rules, and reject duplicate or older versions against the last **signed** catalog. The publish workflow rebuilds `catalog.unsigned.json` from that baseline, every validated submission and maintainer-controlled `catalog/curation.json`, then signs the result with the `MARKETPLACE_SIGNING_KEY` Actions secret and commits both catalog files. The private key is never stored in a repository or exposed to StremioX; verification uses the committed `catalog/public-key.pem`.
+
+The local scaffolds are `templates/stremiox-marketplace/` and `templates/stremiox-addon-template/`. The full creator flow, in-app storefront behavior and update rules are in `docs/COMMUNITY_MARKETPLACE.md`. Ratings and download counts remain unimplemented; `featured` is the only curation signal and it is part of the signed document.

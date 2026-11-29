@@ -1,0 +1,4 @@
+/* Replace these variables with your own CSS-only theme. */
+html[data-stremiox-overlay="1"] {
+  --sx-template-accent: #9a7cff;
+}

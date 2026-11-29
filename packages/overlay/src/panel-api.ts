@@ -20,6 +20,7 @@ import {
   addDefaultSources,
   checkForUpdate,
   describeCatalogEntry,
+  getCreatorInfo,
   getMarketplaceOverview,
   getPackageDirectory,
   installFromCatalog,
@@ -286,6 +287,9 @@ export function createPanelApi(options: PanelApiOptions): {
     }
     if (get && pathname === "/stremiox/api/marketplace/media") {
       return handleMedia(query);
+    }
+    if (get && pathname === "/stremiox/api/marketplace/creator") {
+      return operation(ok(getCreatorInfo(), "Creator requirements loaded"));
     }
 
     if (post && (pathname === "/stremiox/api/marketplace/install" ||

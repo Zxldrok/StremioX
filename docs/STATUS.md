@@ -55,11 +55,12 @@ Last updated: 2026-11-29
 | GUI-shaped marketplace overview API | `marketplace overview --json` verified in isolated CLI smoke; source cache status, entries, installed records and counts returned without a network fetch |
 | Bundled signed community catalog | `pnpm validate:catalog` verified signature `community-2026`, featured entry `theme/aurora-accent@1.0.0`, published file hashes and manifest; envelope digest `2a627ef3765519d4c39248627b65aabec556d4b9bda6712533ad9b3e46cf1ad5`; `.gitattributes` keeps signed bytes byte-stable and CI runs catalog validation on every build |
 | Signed marketplace curation | `featured` is parsed only from the signed catalog; `stremiox marketplace sources audit [--json]` reports trust, key IDs, signature threshold, priority, cache state and signed-entry count without fetching, writing state or exposing key material; 4 marketplace audit tests and CLI audit/help tests pass |
+| Community Marketplace | Creator-owned `stremiox.json` manifests, real local theme/extension templates, `marketplace publish info\|validate\|template`, shared strict immutable raw-URL validation for CLI and PRs, SHA-256 checks with uppercase normalization, signed-baseline catalog generation with maintainer-only curation and workflow provenance, creator API route and dark storefront with search, categories, details and real install/update/uninstall; no ratings or download counters; 32 marketplace tests pass + 1 Windows skip, plus 15 CLI and 15 overlay tests pass |
 | Phase 13 CLI surface | `--help`, `sources add-default --confirm --json`, `sources list --json`, `overview --json` and `browse --scope local --json` verified with isolated environment variables |
 | Strict release publishing | `.github/workflows/release.yml` triggers only on `v*`, requires tag/version agreement and exact `.zip` + `.sha256` assets, and publishes with `gh release create --verify-tag`; CI runs `pnpm validate:release` |
 | Hardened installer/uninstaller | Exact asset/checksum selection, `install.json`, `-SkipPath`, portable-runtime preservation, install-root marker guard, protected-directory guard; isolated install/update/uninstall and refusal tests pass |
 | Applied self-update | `stremiox update --confirm` downloads, checks the sidecar filename/digest and SHA-256, then re-runs the bundled installer; local end-to-end test covers check, apply, URL overrides and checksum fail-closed |
-| Integrated in-overlay control panel | Seven real API-backed tabs, token-protected `/stremiox/api/*`, metadata-only details, isolated theme preview, blob-URL media, source management and audit log; HTTP/API tests and headless-browser QA pass |
+| Integrated in-overlay control panel | Eight real API-backed tabs, token-protected `/stremiox/api/*`, metadata-only details, isolated theme preview, blob-URL media, source management and audit log; HTTP/API tests and headless-browser QA pass |
 | Phase 14 documentation | `docs/PHASE14_STABILITY.md` records release, self-update, panel and validation evidence |
 | Read-only doctor | `@stremiox/doctor` plus `stremiox doctor [--offline] [--json]` and the offline `/stremiox/api/doctor` panel route report version, detection, patch, backup integrity, overlay, marketplace provenance, install metadata and release state without secrets, repairs or fetches; 5 doctor and 4 CLI doctor tests pass |
 | Polished control panel | `Ctrl`+`Shift`+`S` toggle, `Escape` close, busy/info/success/error toasts, signed "★ Sélection" badges, trust/signature badges, theme thumbnail gallery, explicit update-check state and offline diagnostics; generated panel JavaScript passes `new Function(js)` and overlay API tests |
@@ -69,7 +70,7 @@ Last updated: 2026-11-29
 | Static PowerShell completion | `stremiox completion powershell` (alias `pwsh`) prints an offline `Register-ArgumentCompleter` script for commands, subcommands, flags and literal values; six static/CLI tests plus a Windows `TabExpansion2` regression test pass, and manual QA confirmed real suggestions |
 | Published v0.2.2 | Tag `v0.2.2` on `85d4665`; CI runs `46259909098` and `46260405861` and Release run `46260632385` succeeded; the release has exactly the ZIP and sidecar, API and downloaded digests match the deterministic local build, notes are in English, and the public one-liner installed `0.2.2` in isolation with user `PATH` unchanged |
 
-Current totals after all phases: `pnpm test` → **113 tests, 110 passed, 3 skipped** (core 5, detector 9, themes 9, extensions 12, backup 12 pass + 2 skip, marketplace 22 pass + 1 skip, overlay 15, patcher 8, doctor 5, cli 13). All three skips are Windows `EPERM` on file-symlink creation in tests; junction/hardlink cases are covered and rejected.
+Current totals after all phases: `pnpm test` → **125 tests, 122 passed, 3 skipped** (core 5, detector 9, themes 9, extensions 12, backup 12 pass + 2 skip, marketplace 32 pass + 1 skip, overlay 15, patcher 8, doctor 5, cli 15). All three skips are Windows `EPERM` on file-symlink creation in tests; junction/hardlink cases are covered and rejected.
 
 Version `0.2.2` is published at https://github.com/Zxldrok/StremioX/releases/tag/v0.2.2. Its archive SHA-256 is `e04e568fd566c2242101a225c83602e6557916096fa3283cb220a6a5154b4f5f` and its sidecar SHA-256 is `5b4d656ee15f0d18b64afbdd1401f1b485accf5761fbfbbe0d9b70ceef944506`; the GitHub API digests and the digests of freshly downloaded assets both match the deterministic local build. The `v0.2.1` checksums below remain the evidence for the previous release.
 
@@ -78,6 +79,7 @@ Published v0.2.1 archive SHA-256: `71c68efa68403aad9293f4a16b7b4f29b20040b11b96d
 ## Not implemented
 
 - Any mutation of Stremio installation files
+- Ratings, download counters, in-app GitHub authentication, or external marketplace/template repositories; their local scaffolds are ready, and no fake data or credential prompt substitutes for them
 
 ## Safety status
 
@@ -115,6 +117,9 @@ Published v0.2.1 archive SHA-256: `71c68efa68403aad9293f4a16b7b4f29b20040b11b96d
 - Phase 15 tests used temporary `APPDATA`, `LOCALAPPDATA`, install, bin and temp directories. A briefly misordered test-helper argument wrote a diagnostic catalog into the real `%APPDATA%\StremioX\marketplace`; the directory was inspected, removed, and the helper fixed before re-running tests. Subsequent runs confirmed it remains absent; no Stremio file, shortcut, account, library or credential was touched.
 - The generated PowerShell completer is static and offline: it never invokes `stremiox`, opens a socket, reads StremioX state, writes `$PROFILE` or emits URLs, tokens, credentials or key material. Users opt in explicitly by saving and dot-sourcing the script; the CLI never writes it automatically. Phase 16 parser and `TabExpansion2` tests used temporary files and did not modify a real profile.
 - The published `v0.2.2` one-liner was verified with isolated `APPDATA`, `LOCALAPPDATA`, install, bin and temp directories: release `v0.2.2`, checksum verified, shim created, CLI reported `0.2.2`, `completion powershell` was available, and user/process `PATH` and real StremioX local data were unchanged after uninstall.
+- Community submission validation accepts only four descriptor fields and requires an immutable GitHub commit SHA or matching version tag. The same strict raw-URL parser now governs local CLI validation and GitHub PR validation; ports, credentials, query strings, fragments, encoded segments and mutable refs are rejected. Redirects are revalidated against the same base, every file is SHA-256 checked with a streaming byte cap before staging, uppercase digests are normalized, and duplicate or older versions are rejected against the last signed catalog. Cross-submission conflicts are rejected in one run. Generated catalog entries carry the public workflow URL when publication runs in Actions. No GitHub token, password, private key or user path is requested or accepted by the application. The signing key used by the central repository's published workflow exists only as an Actions secret; publication verifies against the committed public key.
+- Generated creator templates and the seeded signed catalog are marked `-text` in `.gitattributes` so Windows checkouts preserve the exact bytes and SHA-256 hashes. `git check-attr` confirms text conversion is disabled for both; both official templates revalidate at `v1.0.0` after the change.
+- Community submission tests inject deterministic fetchers and use temporary directories; the `v1.0.0` template projects validate at `theme/template-theme` and `extension/template-extension` with real bytes and hashes. No external marketplace or template repository was created, no submission was opened, and no tag or release was made for this work.
 
 ## Commands used for verification
 
@@ -179,6 +184,14 @@ pnpm cli -- completion powershell
 pnpm cli -- completion pwsh
 pnpm cli -- completion --help
 powershell -NoProfile -ExecutionPolicy Bypass -File %TEMP%\opencode\stremiox-completion-qa.ps1
+pnpm cli -- marketplace publish info --json
+pnpm cli -- marketplace publish template <directory> --kind theme --id <id> --name <name> --author <author> --author-url https://github.com/<owner> --repository https://github.com/<owner>/<repo>
+pnpm cli -- marketplace publish validate <directory> --raw-base https://raw.githubusercontent.com/<owner>/<repo>/v1.0.0/ --json
+pnpm validate:catalog:signature
+pnpm validate:submission --all
+node tools\validate-creator-submission.mjs --all --json
+node tools\build-community-catalog.mjs --root templates\stremiox-marketplace --output <temp-file> --json
+node tools\verify-catalog-signature.mjs templates\stremiox-marketplace\catalog\catalog.json templates\stremiox-marketplace\catalog\public-key.pem community-2026
 pnpm --filter @stremiox/overlay test
 node %TEMP%\opencode\stremiox-selfupdate-test.mjs
 powershell -NoProfile -ExecutionPolicy Bypass -File %TEMP%\opencode\stremiox-isolated-install-test.ps1

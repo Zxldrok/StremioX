@@ -299,6 +299,8 @@ export async function getMarketplaceOverview(
         remote: entries.filter((entry) => entry.provenance !== undefined).length,
         themes: entries.filter((entry) => entry.kind === "theme").length,
         extensions: entries.filter((entry) => entry.kind === "extension").length,
+        widgets: entries.filter((entry) =>
+          entry.creationType === "widget" || entry.category?.toLowerCase() === "widget").length,
       },
     }, `${entries.length} package(s) across ${sources.sources.length} source(s)`);
   } catch (error) {

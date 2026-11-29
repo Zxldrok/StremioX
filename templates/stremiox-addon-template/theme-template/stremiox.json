@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 1,
+  "kind": "theme",
+  "id": "template-theme",
+  "name": "StremioX Theme Template",
+  "version": "1.0.0",
+  "author": "StremioX Community",
+  "authorUrl": "https://github.com/Zxldrok",
+  "repository": "https://github.com/Zxldrok/StremioX-Addon-Template",
+  "description": "Official StremioX theme template, ready for your changes.",
+  "publisher": "StremioX Community",
+  "homepage": "https://github.com/Zxldrok/StremioX-Addon-Template",
+  "license": "MIT",
+  "category": "appearance",
+  "features": [
+    "CSS-only customization",
+    "Existing StremioX theme installer"
+  ],
+  "screenshots": [
+    "screenshots/preview.svg"
+  ],
+  "changelog": "Template bootstrap.",
+  "publishedAt": "1970-01-01T00:00:00.000Z",
+  "compatibility": {
+    "stremioShellRange": ">=4.4.0 <=4.5.0",
+    "stremioUiBuild": null,
+    "serverHash": null
+  },
+  "permissions": [],
+  "dependencies": [],
+  "integrity": {
+    "manifest.json": "cb1f4b2c660ca60cd021e5c6aa5368e3a8f0e73fd21492da9a517a01da41c993",
+    "theme.css": "ad35d3da69b70befcde7fa5751c0a0855baf4d1a1b2586e124c5900dcb2e2a4b",
+    "screenshots/preview.svg": "d00b5f73b30d41bcb08bad336704de9ce8c934fe675c99664d98e1c650668049"
+  }
+}

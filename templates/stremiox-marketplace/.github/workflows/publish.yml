@@ -1,0 +1,87 @@
+name: Publish signed community catalog
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "submissions/**"
+      - "catalog/curation.json"
+      - "catalog/catalog.unsigned.json"
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    if: github.actor != 'github-actions[bot]'
+    runs-on: windows-latest
+    steps:
+      - name: Checkout marketplace
+        uses: actions/checkout@v4
+        with:
+          path: marketplace
+
+      - name: Checkout StremioX tooling
+        uses: actions/checkout@v4
+        with:
+          repository: Zxldrok/StremioX
+          ref: ${{ vars.STREMIOX_TOOLING_REF || 'main' }}
+          path: stremiox
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 11.29.0
+          run_install: false
+
+      - name: Install Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: stremiox/pnpm-lock.yaml
+
+      - name: Install dependencies
+        working-directory: stremiox
+        run: pnpm install --frozen-lockfile
+
+      - name: Build marketplace tooling
+        working-directory: stremiox
+        run: pnpm build
+
+      - name: Rebuild unsigned catalog from published submissions
+        working-directory: stremiox
+        env:
+          CATALOG_UPDATED_AT: ${{ github.event.head_commit.timestamp }}
+        run: node tools/build-community-catalog.mjs --root ../marketplace --baseline ../marketplace/catalog/catalog.json --curation ../marketplace/catalog/curation.json --output ../marketplace/catalog/catalog.unsigned.json --json
+
+      - name: Sign catalog
+        working-directory: stremiox
+        shell: pwsh
+        env:
+          MARKETPLACE_SIGNING_KEY: ${{ secrets.MARKETPLACE_SIGNING_KEY }}
+          MARKETPLACE_KEY_ID: community-2026
+        run: |
+          if (-not $env:MARKETPLACE_SIGNING_KEY) { throw "MARKETPLACE_SIGNING_KEY is not configured" }
+          $keyFile = Join-Path $env:RUNNER_TEMP "stremiox-marketplace-key.pem"
+          Set-Content -LiteralPath $keyFile -Value $env:MARKETPLACE_SIGNING_KEY -Encoding ASCII
+          try {
+            node tools/sign-catalog.mjs ../marketplace/catalog/catalog.unsigned.json $keyFile $env:MARKETPLACE_KEY_ID ../marketplace/catalog/catalog.json
+          } finally {
+            Remove-Item -LiteralPath $keyFile -Force -ErrorAction SilentlyContinue
+          }
+
+      - name: Verify signed catalog against the committed public key
+        working-directory: stremiox
+        run: node tools/verify-catalog-signature.mjs ../marketplace/catalog/catalog.json ../marketplace/catalog/public-key.pem community-2026
+
+      - name: Commit generated and signed catalogs
+        working-directory: marketplace
+        shell: pwsh
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add catalog/catalog.unsigned.json catalog/catalog.json
+          if (git diff --cached --quiet) { Write-Host "Signed catalog unchanged"; exit 0 }
+          git commit -m "chore: publish signed community catalog"
+          git push

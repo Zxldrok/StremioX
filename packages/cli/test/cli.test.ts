@@ -143,12 +143,92 @@ test("marketplace sources audit is read-only and works offline", async () => {
   }
 });
 
-test("help advertises doctor, source audit and completion", async () => {
+test("help advertises doctor, source audit, creator publishing and completion", async () => {
   const result = await runCli(["--help"]);
   assert.equal(result.code, 0, result.stderr);
   assert.match(result.stdout, /stremiox doctor/);
   assert.match(result.stdout, /marketplace sources audit/);
+  assert.match(result.stdout, /marketplace publish template/);
   assert.match(result.stdout, /stremiox completion powershell/);
+});
+
+test("marketplace publish info exposes GitHub guidance without credentials", async () => {
+  const result = await runCli(["marketplace", "publish", "info", "--json"]);
+  assert.equal(result.code, 0, result.stderr);
+  const payload = JSON.parse(result.stdout) as {
+    status: string;
+    data: {
+      manifestFile: string;
+      extensionPermissions: string[];
+      links: Record<string, string>;
+    };
+  };
+  assert.equal(payload.status, "ok");
+  assert.equal(payload.data.manifestFile, "stremiox.json");
+  assert.deepEqual(payload.data.extensionPermissions, ["badge", "notice", "style-css"]);
+  assert.match(payload.data.links.submit ?? "", /github\.com\/Zxldrok\/StremioX-Marketplace\/pulls/);
+  assert.doesNotMatch(result.stdout, /ghp_|github_pat_|client_secret/i);
+});
+
+test("marketplace publish creates and validates a real creator project", async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "stremiox-publish-cli-"));
+  const target = path.join(root, "creator-theme");
+  const env = {
+    APPDATA: path.join(root, "appdata"),
+    LOCALAPPDATA: path.join(root, "localappdata"),
+  };
+  try {
+    const created = await runCli([
+      "marketplace", "publish", "template", target,
+      "--kind", "theme",
+      "--id", "cli-theme",
+      "--name", "CLI Theme",
+      "--author", "Example Creator",
+      "--author-url", "https://github.com/example",
+      "--repository", "https://github.com/example/creator",
+      "--json",
+    ], env);
+    assert.equal(created.code, 0, created.stderr);
+    const createdPayload = JSON.parse(created.stdout) as {
+      status: string;
+      data: { directory: string; files: string[] };
+    };
+    assert.equal(createdPayload.status, "ok");
+    assert.ok(createdPayload.data.files.includes("stremiox.json"));
+
+    const validated = await runCli([
+      "marketplace", "publish", "validate", target,
+      "--raw-base", "https://raw.githubusercontent.com/example/creator/v1.0.0",
+      "--json",
+    ], env);
+    assert.equal(validated.code, 0, validated.stderr);
+    const validationPayload = JSON.parse(validated.stdout) as {
+      status: string;
+      data: {
+        files: string[];
+        entry: { id: string; trust: string; integrity: Record<string, string> };
+      };
+    };
+    assert.equal(validationPayload.status, "ok");
+    assert.equal(validationPayload.data.entry.id, "cli-theme");
+    assert.equal(validationPayload.data.entry.trust, "community");
+    assert.ok(validationPayload.data.entry.integrity["manifest.json"]);
+
+    await writeFile(path.join(target, "theme.css"), "html { --tampered: 1; }\n");
+    const rejected = await runCli([
+      "marketplace", "publish", "validate", target,
+      "--raw-base", "https://raw.githubusercontent.com/example/creator/v1.0.0",
+      "--json",
+    ], env);
+    assert.equal(rejected.code, 1);
+    const rejectedPayload = JSON.parse(rejected.stdout) as { status: string; message: string };
+    assert.equal(rejectedPayload.status, "error");
+    assert.match(rejectedPayload.message, /SHA-256 mismatch/);
+  } finally {
+    await rm(root, { recursive: true, force: true, maxRetries: 8, retryDelay: 50 }).catch(
+      () => undefined,
+    );
+  }
 });
 
 test("completion powershell emits a static, offline completer", async () => {
@@ -156,7 +236,7 @@ test("completion powershell emits a static, offline completer", async () => {
   assert.equal(result.code, 0, result.stderr);
   assert.match(result.stdout, /Register-ArgumentCompleter -Native -CommandName 'stremiox'/);
   for (const token of [
-    "__root", "completion", "marketplace.sources.audit", "--offline",
+    "__root", "completion", "marketplace.sources.audit", "marketplace.publish", "--offline",
     "managed-launcher", "shortcut-arguments",
   ]) {
     assert.ok(result.stdout.includes(token), `missing completion token: ${token}`);
@@ -234,6 +314,7 @@ test("generated PowerShell completer resolves commands, flags and values", async
       "  'stremiox marketplace sour',",
       "  'stremiox apply --strategy man',",
       "  'stremiox doctor --o',",
+      "  'stremiox marketplace publish val',",
       "  'stremiox completion pow'",
       ")) {",
       "  Write-Output (\"CASE {0}: {1}\" -f $case, ((Get-StremioXTestItems $case) -join ','))",
@@ -252,6 +333,7 @@ test("generated PowerShell completer resolves commands, flags and values", async
     assert.match(stdout, /CASE stremiox marketplace sour: sources/);
     assert.match(stdout, /CASE stremiox apply --strategy man: managed-launcher/);
     assert.match(stdout, /CASE stremiox doctor --o: --offline/);
+    assert.match(stdout, /CASE stremiox marketplace publish val: validate/);
     assert.match(stdout, /CASE stremiox completion pow: powershell/);
   } finally {
     await rm(root, { recursive: true, force: true, maxRetries: 8, retryDelay: 50 }).catch(

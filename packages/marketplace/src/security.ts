@@ -5,7 +5,7 @@ import { getMarketplaceHome } from "./paths.js";
 import type { MarketplaceEntry } from "./types.js";
 
 const SAFE_RELATIVE_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._@-]*(?:\/[A-Za-z0-9][A-Za-z0-9._@-]*)*$/;
-const SHA256_PATTERN = /^[a-f0-9]{64}$/;
+const SHA256_PATTERN = /^[a-f0-9]{64}$/i;
 const RESERVED_NAMES = new Set([
   "CON", "PRN", "AUX", "NUL",
   "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9",

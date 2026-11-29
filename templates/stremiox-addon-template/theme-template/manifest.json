@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "id": "template-theme",
+  "name": "StremioX Theme Template",
+  "version": "1.0.0",
+  "author": "StremioX Community",
+  "description": "Official StremioX theme template.",
+  "stremioShellRange": ">=4.4.0 <=4.5.0",
+  "stremioUiBuild": null,
+  "files": {
+    "css": [
+      "theme.css"
+    ],
+    "assets": []
+  },
+  "requires": [],
+  "integrity": {
+    "theme.css": "ad35d3da69b70befcde7fa5751c0a0855baf4d1a1b2586e124c5900dcb2e2a4b"
+  }
+}

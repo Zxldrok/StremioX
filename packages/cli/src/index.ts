@@ -40,7 +40,13 @@ import {
   removeSource,
   showPackage,
   updateFromCatalog,
+  getCreatorInfo,
+  validateCreatorProject,
+  writeCreatorTemplate,
   type CatalogSource,
+  type CreatorInfo,
+  type CreatorProjectValidation,
+  type CreatorTemplateResult,
   type MarketplaceEntry,
   type MarketplaceInstallResult,
   type MarketplaceOverview,
@@ -148,6 +154,9 @@ Usage:
   stremiox marketplace sources add <name> <url> --confirm [--key-id <id> --public-key <pem|@file>] [--public-keys <json|@file>] [--trust <community|verified>] [--min-signatures <n>] [--priority <n>] [--label <text>] [--homepage <url>] [--json]
   stremiox marketplace sources remove <name> --confirm [--json]
   stremiox marketplace sources refresh [--json]
+  stremiox marketplace publish info [--json]
+  stremiox marketplace publish validate <path> --raw-base <url> [--json]
+  stremiox marketplace publish template <directory> --kind <theme|extension> --id <id> --name <text> --author <text> --author-url <url> --repository <url> [--force] [--json]
   stremiox completion powershell
   stremiox completion pwsh
 
@@ -187,6 +196,7 @@ Implemented commands:
   marketplace update        Update an installed package or check cached catalogs for updates
   marketplace remove        Uninstall a package through the recovery-preserving API
   marketplace sources       Manage signed sources and explicitly refresh verified snapshots
+  marketplace publish       Generate, validate and document creator-owned GitHub projects
   completion powershell     Print a static PowerShell argument completer (pwsh is an alias)
 `;
 
@@ -289,8 +299,15 @@ interface MarketplaceArgs {
   homepage?: string;
   minSignatures?: number;
   priority?: number;
+  rawBase?: string;
+  id?: string;
+  name?: string;
+  author?: string;
+  authorUrl?: string;
+  repository?: string;
   check: boolean;
   confirm: boolean;
+  force: boolean;
   json: boolean;
 }
 
@@ -670,12 +687,36 @@ function printMarketplaceOverview(overview: MarketplaceOverview): void {
     `Generated: ${overview.generatedAt}  Entries: ${overview.entries.length}  Installed: ${overview.installed.length}\n`,
   );
   process.stdout.write(
-    `Counts: local=${overview.counts.local} remote=${overview.counts.remote} themes=${overview.counts.themes} extensions=${overview.counts.extensions}\n`,
+    `Counts: local=${overview.counts.local} remote=${overview.counts.remote} themes=${overview.counts.themes} extensions=${overview.counts.extensions} widgets=${overview.counts.widgets}\n`,
   );
   for (const source of overview.sources) {
     process.stdout.write(`  Source ${source.name}: ${source.status}  cached=${source.cachedAt ?? "never"}  trust=${source.trust}\n`);
   }
   printCatalogEntries(overview.entries);
+}
+
+function printCreatorInfo(info: CreatorInfo): void {
+  process.stdout.write(
+    `Manifest: ${info.manifestFile} (schema ${info.schemaVersion})  Kinds: ${info.kinds.join(", ")}\n`,
+  );
+  process.stdout.write(`Extension permissions: ${info.extensionPermissions.join(", ")}\n`);
+  for (const rule of info.rules) process.stdout.write(`  - ${rule}\n`);
+  for (const [label, url] of Object.entries(info.links)) {
+    process.stdout.write(`  ${label}: ${url}\n`);
+  }
+}
+
+function printCreatorValidation(result: CreatorProjectValidation): void {
+  process.stdout.write(`Creator package: ${result.entry.name} ${result.entry.version} (${result.entry.kind})\n`);
+  process.stdout.write(`ID: ${result.entry.id}  Files: ${result.files.length}  Bytes: ${result.size}\n`);
+  process.stdout.write(`Raw source: ${Object.values(result.entry.files ?? {}).length} pinned file URL(s)\n`);
+  for (const file of result.files) process.stdout.write(`  - ${file}\n`);
+}
+
+function printCreatorTemplate(result: CreatorTemplateResult): void {
+  process.stdout.write(`Template directory: ${result.directory}\n`);
+  for (const file of result.files) process.stdout.write(`  - ${file}\n`);
+  process.stdout.write("GitHub credentials are not required; push this project to your own repository.\n");
 }
 
 function parseCreateArgs(args: readonly string[]): CreateBackupArgs {
@@ -911,6 +952,7 @@ function parseMarketplaceArgs(
     positionals: [],
     check: false,
     confirm: false,
+    force: false,
     json: false,
   };
   for (let index = 0; index < args.length; index += 1) {
@@ -924,6 +966,7 @@ function parseMarketplaceArgs(
     if (arg === "--json") result.json = true;
     else if (arg === "--confirm") result.confirm = true;
     else if (arg === "--check") result.check = true;
+    else if (arg === "--force") result.force = true;
     else {
       const value = args[index + 1];
       if (!value || value.startsWith("--")) throw new Error(`${arg} requires a value`);
@@ -965,6 +1008,18 @@ function parseMarketplaceArgs(
         result.minSignatures = parseBoundedInteger(value, "--min-signatures", 1, 8);
       } else if (arg === "--priority") {
         result.priority = parseBoundedInteger(value, "--priority", -1000, 1000);
+      } else if (arg === "--raw-base") {
+        result.rawBase = value;
+      } else if (arg === "--id") {
+        result.id = value;
+      } else if (arg === "--name") {
+        result.name = value;
+      } else if (arg === "--author") {
+        result.author = value;
+      } else if (arg === "--author-url") {
+        result.authorUrl = value;
+      } else if (arg === "--repository") {
+        result.repository = value;
       }
     }
   }
@@ -1835,6 +1890,93 @@ async function handleMarketplace(args: readonly string[]): Promise<number> {
     if (!id) throw new Error("A catalog package id is required");
     const result = await removeFromCatalog(id, { confirmed: parsed.confirm });
     return emitOperation(result, parsed.json, printMarketplaceRemoveResult);
+  }
+
+  if (subcommand === "publish") {
+    const [action, ...publishArgs] = rest;
+    if (!action) {
+      printHelp();
+      return 2;
+    }
+
+    if (action === "info") {
+      const parsed = parseMarketplaceArgs(publishArgs, new Set(["--json"]));
+      return emitOperation(
+        ok(getCreatorInfo(), "Creator requirements loaded"),
+        parsed.json,
+        printCreatorInfo,
+      );
+    }
+
+    if (action === "validate") {
+      const parsed = parseMarketplaceArgs(publishArgs, new Set(["--raw-base", "--json"]));
+      if (parsed.rawBase === undefined) {
+        throw new Error("publish validate requires --raw-base <url>");
+      }
+      try {
+        const result = await validateCreatorProject(parsed.positionals[0] ?? ".", {
+          rawBaseUrl: parsed.rawBase,
+        });
+        return emitOperation(
+          ok({
+            manifest: result.manifest,
+            entry: result.entry,
+            size: result.size,
+            files: result.files,
+          }, `${result.files.length} creator file(s) validated`),
+          parsed.json,
+          printCreatorValidation,
+        );
+      } catch (error) {
+        return emitOperation(
+          fail("error", `Creator project is invalid: ${error instanceof Error ? error.message : String(error)}`),
+          parsed.json,
+        );
+      }
+    }
+
+    if (action === "template") {
+      const parsed = parseMarketplaceArgs(publishArgs, new Set([
+        "--kind", "--id", "--name", "--author", "--author-url", "--repository", "--force", "--json",
+      ]));
+      const directory = parsed.positionals[0];
+      if (!directory) throw new Error("publish template requires a destination directory");
+      if (parsed.kind === undefined) throw new Error("publish template requires --kind <theme|extension>");
+      if (parsed.id === undefined || parsed.name === undefined || parsed.author === undefined ||
+          parsed.authorUrl === undefined || parsed.repository === undefined) {
+        throw new Error(
+          "publish template requires --id, --name, --author, --author-url and --repository",
+        );
+      }
+      try {
+        const result = await writeCreatorTemplate(directory, {
+          kind: parsed.kind,
+          id: parsed.id,
+          name: parsed.name,
+          author: parsed.author,
+          authorUrl: parsed.authorUrl,
+          repository: parsed.repository,
+          ...(parsed.force ? { overwrite: true } : {}),
+        });
+        return emitOperation(
+          ok({
+            directory: result.directory,
+            files: result.files,
+          }, `Creator template written to ${result.directory}`),
+          parsed.json,
+          printCreatorTemplate,
+        );
+      } catch (error) {
+        return emitOperation(
+          fail("error", `Creator template was not written: ${error instanceof Error ? error.message : String(error)}`),
+          parsed.json,
+        );
+      }
+    }
+
+    process.stdout.write(`Unknown marketplace publish action: ${action}\n\n`);
+    printHelp();
+    return 2;
   }
 
   if (subcommand === "sources") {

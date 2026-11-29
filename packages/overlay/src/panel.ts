@@ -40,7 +40,7 @@ html[data-stremiox-overlay="1"] { --sx-accent: #9a7cff; }
   z-index: 2147483099;
   display: flex;
   flex-direction: column;
-  width: 440px;
+  width: min(720px, calc(100vw - 28px));
   max-width: calc(100vw - 28px);
   border: 1px solid rgba(255, 255, 255, 0.09);
   border-radius: 18px;
@@ -143,6 +143,95 @@ html[data-stremiox-panel="open"] #stremiox-panel-backdrop { opacity: 1; pointer-
 .sx-badge.featured { background: rgba(240, 190, 90, 0.16); color: #ffd98f; }
 .sx-badge.verified { background: rgba(74, 200, 138, 0.16); color: #96e8bd; }
 .sx-badge.community { background: rgba(90, 170, 240, 0.16); color: #a9d3ff; }
+.sx-store-hero {
+  position: relative; overflow: hidden; margin: -4px 0 14px; padding: 20px;
+  border: 1px solid rgba(154, 124, 255, 0.18); border-radius: 16px;
+  background: radial-gradient(110% 90% at 100% 0%, rgba(123, 92, 240, 0.28), transparent 60%),
+    linear-gradient(145deg, rgba(35, 29, 54, 0.95), rgba(17, 16, 24, 0.95));
+}
+.sx-store-hero::after {
+  content: ''; position: absolute; right: -40px; top: -70px; width: 190px; height: 190px;
+  border-radius: 50%; background: rgba(154, 124, 255, 0.07); pointer-events: none;
+}
+.sx-eyebrow { margin: 0 0 4px; color: #b9a6ff; font-size: 10px; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase; }
+.sx-store-title { margin: 0; font-size: 25px; font-weight: 800; letter-spacing: -0.03em; }
+.sx-store-subtitle { margin: 4px 0 16px; color: #a49eb8; font-size: 12px; }
+.sx-search-wrap { position: relative; max-width: 520px; }
+.sx-search {
+  width: 100%; padding: 11px 13px 11px 36px; border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 11px; background: rgba(6, 6, 10, 0.55); color: #f4f1ff; font: inherit; font-size: 13px;
+}
+.sx-search::placeholder { color: #7d7690; }
+.sx-search:focus { outline: none; border-color: rgba(154, 124, 255, 0.6); box-shadow: 0 0 0 3px rgba(154, 124, 255, 0.12); }
+.sx-search-icon { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: #8d86a5; font-size: 14px; pointer-events: none; }
+.sx-cats {
+  display: flex; gap: 7px; margin: 0 0 16px; padding-bottom: 4px;
+  overflow-x: auto; scrollbar-width: none;
+}
+.sx-cats::-webkit-scrollbar { display: none; }
+.sx-cat {
+  flex: 0 0 auto; padding: 7px 12px; border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 999px;
+  background: rgba(255, 255, 255, 0.035); color: #a8a2b9; cursor: pointer; font-size: 11px; font-weight: 700;
+}
+.sx-cat:hover { color: #efeaff; background: rgba(255, 255, 255, 0.08); }
+.sx-cat[data-active="true"] {
+  color: #fff; border-color: rgba(154, 124, 255, 0.5);
+  background: linear-gradient(135deg, rgba(123, 92, 240, 0.55), rgba(162, 123, 255, 0.32));
+}
+.sx-store-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; }
+.sx-store-card {
+  display: flex; flex-direction: column; overflow: hidden; padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 14px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.055), rgba(255, 255, 255, 0.02));
+  transition: transform 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
+}
+.sx-store-card:hover { transform: translateY(-2px); border-color: rgba(154, 124, 255, 0.38); box-shadow: 0 12px 28px rgba(0, 0, 0, 0.28); }
+.sx-store-art {
+  position: relative; height: 138px; overflow: hidden;
+  background: radial-gradient(90% 80% at 20% 0%, rgba(154, 124, 255, 0.3), transparent 65%),
+    linear-gradient(140deg, #231d36, #111019);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+.sx-store-art img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.sx-store-art-empty {
+  position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+  color: rgba(233, 227, 255, 0.18); font-size: 36px; font-weight: 800; letter-spacing: -0.05em;
+}
+.sx-store-body { display: flex; flex: 1; flex-direction: column; padding: 13px; }
+.sx-store-name { margin: 0; font-size: 14px; font-weight: 750; overflow-wrap: anywhere; }
+.sx-store-author { margin-top: 2px; color: #9a93ae; font-size: 11px; }
+.sx-store-desc { flex: 1; margin: 9px 0 0; color: #c9c4d4; font-size: 11px; line-height: 1.45; overflow-wrap: anywhere; }
+.sx-store-footer { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 12px; }
+.sx-store-score { color: #b8b1c8; font-size: 10px; white-space: nowrap; }
+.sx-store-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 11px; }
+.sx-store-actions .sx-btn { flex: 1; text-align: center; }
+.sx-detail-hero { overflow: hidden; border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 16px; background: rgba(255, 255, 255, 0.03); }
+.sx-detail-art { height: 230px; background: linear-gradient(140deg, #241d39, #101016); }
+.sx-detail-art img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.sx-detail-body { padding: 18px; }
+.sx-detail-title { margin: 0; font-size: 24px; font-weight: 800; letter-spacing: -0.03em; overflow-wrap: anywhere; }
+.sx-detail-meta { margin-top: 5px; color: #a49eb6; font-size: 12px; }
+.sx-detail-desc { margin: 14px 0 0; color: #d3cede; font-size: 13px; line-height: 1.6; overflow-wrap: anywhere; }
+.sx-info-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 9px; margin-top: 16px; }
+.sx-info { padding: 10px; border: 1px solid rgba(255, 255, 255, 0.06); border-radius: 10px; background: rgba(0, 0, 0, 0.16); }
+.sx-info span { display: block; color: #837d94; font-size: 10px; text-transform: uppercase; letter-spacing: 0.06em; }
+.sx-info strong { display: block; margin-top: 3px; color: #ece7f7; font-size: 12px; overflow-wrap: anywhere; }
+.sx-subhead { margin: 18px 0 8px; font-size: 11px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: #9a93ae; }
+.sx-permission {
+  display: flex; gap: 9px; align-items: flex-start; padding: 9px 10px; margin-top: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.06); border-radius: 10px; background: rgba(255, 255, 255, 0.03);
+}
+.sx-permission code { flex: 0 0 auto; color: #c9b6ff; font-size: 11px; }
+.sx-permission span { color: #b5afc2; font-size: 11px; }
+.sx-screens { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 9px; }
+.sx-screen { width: 100%; height: 108px; object-fit: cover; border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 10px; background: #12111a; }
+.sx-steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 11px; }
+.sx-step { padding: 14px; border: 1px solid rgba(255, 255, 255, 0.07); border-radius: 13px; background: rgba(255, 255, 255, 0.035); }
+.sx-step-number { display: inline-flex; width: 24px; height: 24px; align-items: center; justify-content: center; border-radius: 8px; background: rgba(154, 124, 255, 0.2); color: #d8ccff; font-size: 11px; font-weight: 800; }
+.sx-step h4 { margin: 10px 0 5px; font-size: 13px; }
+.sx-step p { margin: 0; color: #bbb5c8; font-size: 11px; line-height: 1.5; }
+.sx-links { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 11px; }
+.sx-links .sx-btn { text-decoration: none; }
 .sx-gallery { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .sx-preview-mini {
   width: 100%; height: 92px; border: 1px solid rgba(255, 255, 255, 0.08);
@@ -180,14 +269,28 @@ export function panelJs(token: string | undefined): string {
 (function () {
   var TOKEN = ${escapeJs(token)};
   var VERSION = ${escapeJs(STREMIOX_VERSION)};
-  var VIEWS = ['home', 'marketplace', 'themes', 'extensions', 'settings', 'updates', 'about'];
+  var VIEWS = ['home', 'marketplace', 'creator', 'themes', 'extensions', 'settings', 'updates', 'about'];
   var LABELS = {
-    home: 'Accueil', marketplace: 'Marketplace', themes: 'Th\u00e8mes',
+    home: 'Accueil', marketplace: 'Marketplace', creator: 'Espace cr\u00e9ateur', themes: 'Th\u00e8mes',
     extensions: 'Extensions', settings: 'Param\u00e8tres', updates: 'Mises \u00e0 jour', about: '\u00c0 propos'
   };
+  var MARKET_TABS = [
+    { id: 'all', label: 'Tout' },
+    { id: 'themes', label: 'Th\u00e8mes' },
+    { id: 'extensions', label: 'Extensions' },
+    { id: 'widgets', label: 'Widgets' },
+    { id: 'popular', label: 'Populaires' },
+    { id: 'new', label: 'Nouveaut\u00e9s' },
+    { id: 'installed', label: 'Install\u00e9s' }
+  ];
+  var PERMISSION_HELP = {
+    badge: 'Affiche un badge dans l\\'interface StremioX.',
+    notice: 'Affiche une notification dans le panneau.',
+    'style-css': 'Injecte une feuille de style dans l\\'isolat de l\\'extension.'
+  };
   var state = {
-    view: 'home', detail: null, kind: 'all', search: '', objectUrls: [],
-    toastTimer: null, lastUpdateCheck: null, diagnostics: null
+    view: 'home', detail: null, search: '', marketTab: 'all',
+    objectUrls: [], toastTimer: null, lastUpdateCheck: null, diagnostics: null
   };
 
   function el(tag, attrs, children) {
@@ -271,6 +374,46 @@ export function panelJs(token: string | undefined): string {
     return el('span', { class: 'sx-badge' + (kind ? ' ' + kind : ''), text: text });
   }
 
+  function sourceOf(entry) {
+    return entry.provenance ? entry.provenance.source : undefined;
+  }
+
+  function trustOf(entry) {
+    return entry.provenance ? entry.provenance.trust : (entry.trust || 'local');
+  }
+
+  function isWidget(entry) {
+    return entry.creationType === 'widget' || String(entry.category || '').toLowerCase() === 'widget';
+  }
+
+  function formatDate(value) {
+    var date = new Date(value);
+    if (Number.isNaN(date.getTime())) return String(value || '');
+    return date.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
+  }
+
+  function compareVersions(left, right) {
+    var a = String(left || '0').split('.').map(function (part) { return parseInt(part, 10) || 0; });
+    var b = String(right || '0').split('.').map(function (part) { return parseInt(part, 10) || 0; });
+    for (var index = 0; index < Math.max(a.length, b.length); index += 1) {
+      var difference = (a[index] || 0) - (b[index] || 0);
+      if (difference !== 0) return difference > 0 ? 1 : -1;
+    }
+    return 0;
+  }
+
+  function statusBadges(entry, installedVersion) {
+    var trust = trustOf(entry);
+    return [
+      entry.featured ? badge('★ S\u00e9lection', 'featured') : null,
+      badge(isWidget(entry) ? 'widget' : entry.kind, 'accent'),
+      badge(trust, trust === 'verified' ? 'verified' : trust === 'community' ? 'community' : ''),
+      entry.provenance ? badge(entry.provenance.signatureCount + ' signature(s)', 'verified') : null,
+      badge('v' + entry.version),
+      installedVersion ? badge('install\u00e9 v' + installedVersion, 'good') : null
+    ].filter(Boolean);
+  }
+
   function button(label, onClick, kind) {
     return el('button', {
       type: 'button', class: 'sx-btn' + (kind ? ' ' + kind : ''), text: label, onclick: onClick
@@ -282,6 +425,14 @@ export function panelJs(token: string | undefined): string {
       el('h3', { class: 'sx-section-title', text: title }),
       note ? el('p', { class: 'sx-section-note', text: note }) : null,
       el('div', { class: 'sx-grid' }, children)
+    ]);
+  }
+
+  function storeSection(title, note, children) {
+    return el('section', {}, [
+      el('h3', { class: 'sx-section-title', text: title }),
+      note ? el('p', { class: 'sx-section-note', text: note }) : null,
+      el('div', { class: 'sx-store-grid' }, children)
     ]);
   }
 
@@ -319,9 +470,26 @@ export function panelJs(token: string | undefined): string {
 
   function content() { return document.getElementById('stremiox-content'); }
 
+  function updateHeader() {
+    var title = document.getElementById('stremiox-header-title');
+    var subtitle = document.getElementById('stremiox-header-subtitle');
+    if (!title || !subtitle) return;
+    if (state.view === 'marketplace') {
+      title.textContent = 'Marketplace';
+      subtitle.textContent = 'La communaut\u00e9 StremioX';
+    } else if (state.view === 'creator') {
+      title.textContent = 'Espace cr\u00e9ateur';
+      subtitle.textContent = 'Publication via GitHub';
+    } else {
+      title.textContent = 'StremioX';
+      subtitle.textContent = 'Personnalisation int\u00e9gr\u00e9e \u00b7 v' + VERSION;
+    }
+  }
+
   function renderTabs() {
     var tabs = document.getElementById('stremiox-tabs');
     if (!tabs) return;
+    updateHeader();
     tabs.textContent = '';
     VIEWS.forEach(function (view) {
       tabs.appendChild(el('button', {
@@ -343,6 +511,7 @@ export function panelJs(token: string | undefined): string {
     var quick = section('Acc\u00e8s rapide', 'Toutes les actions utilisent les API StremioX existantes.', [
       el('div', { class: 'sx-card-actions' }, [
         button('Parcourir le Marketplace', function () { state.view = 'marketplace'; renderTabs(); void loadView(); }, 'primary'),
+        button('Espace cr\u00e9ateur', function () { state.view = 'creator'; renderTabs(); void loadView(); }),
         button('Voir les mises \u00e0 jour', function () { state.view = 'updates'; renderTabs(); void loadView(); })
       ])
     ]);
@@ -355,93 +524,217 @@ export function panelJs(token: string | undefined): string {
     return el('div', {}, [stats, el('div', { style: 'height:14px' }), quick, el('div', { style: 'height:14px' }), installed]);
   }
 
+  function storeHero() {
+    return el('div', { class: 'sx-store-hero' }, [
+      el('p', { class: 'sx-eyebrow', text: 'StremioX Community' }),
+      el('h3', { class: 'sx-store-title', text: 'Marketplace' }),
+      el('p', { class: 'sx-store-subtitle', text: 'La communaut\u00e9 StremioX' }),
+      el('div', { class: 'sx-search-wrap' }, [
+        el('span', { class: 'sx-search-icon', text: '\u2315' }),
+        el('input', {
+          class: 'sx-search', type: 'search',
+          placeholder: 'Rechercher une cr\u00e9ation, un auteur, une cat\u00e9gorie\u2026',
+          value: state.search,
+          oninput: function (event) {
+            state.search = event.target.value;
+            void renderCurrentFromCache(state.marketPayload);
+          }
+        })
+      ])
+    ]);
+  }
+
+  function marketTabs() {
+    var nav = el('div', { class: 'sx-cats' });
+    MARKET_TABS.forEach(function (tab) {
+      nav.appendChild(el('button', {
+        type: 'button', class: 'sx-cat', text: tab.label,
+        'data-active': state.marketTab === tab.id ? 'true' : 'false',
+        onclick: function () {
+          state.marketTab = tab.id;
+          void renderCurrentFromCache(state.marketPayload);
+        }
+      }));
+    });
+    return nav;
+  }
+
+  function matchesTab(entry, tab, installedMap) {
+    if (tab === 'themes') return entry.kind === 'theme' && !isWidget(entry);
+    if (tab === 'extensions') return entry.kind === 'extension' && !isWidget(entry);
+    if (tab === 'widgets') return isWidget(entry);
+    if (tab === 'popular') return Boolean(entry.featured);
+    if (tab === 'new') return true;
+    if (tab === 'installed') return installedMap[entry.id] !== undefined;
+    return true;
+  }
+
   function packageCard(entry, installedVersion, onDetails) {
-    var source = entry.provenance ? entry.provenance.source : undefined;
-    var thumb = el('img', { class: 'sx-thumb', alt: '', src: '' });
-    void mediaUrl(entry.id, 0, source).then(function (url) { if (url) thumb.src = url; });
-    var trust = entry.provenance ? entry.provenance.trust : (entry.trust || 'local');
-    var badges = el('div', { class: 'sx-badges' }, [
-      entry.featured ? badge('\u2605 S\u00e9lection', 'featured') : null,
-      badge(entry.kind, 'accent'),
-      badge(trust, trust === 'verified' ? 'verified' : trust === 'community' ? 'community' : ''),
-      entry.provenance ? badge(entry.provenance.signatureCount + ' signature(s)', 'verified') : null,
-      badge('v' + entry.version),
-      installedVersion ? badge('install\u00e9 v' + installedVersion, 'good') : null
+    var source = sourceOf(entry);
+    var image = el('img', { alt: '', src: '' });
+    var art = el('div', { class: 'sx-store-art' }, [
+      el('div', { class: 'sx-store-art-empty', text: String(entry.name || 'SX').slice(0, 2).toUpperCase() }),
+      image
     ]);
-    var actions = el('div', { class: 'sx-card-actions' }, [
-      button('D\u00e9tails', onDetails),
-      installedVersion
-        ? button('D\u00e9sinstaller', function () {
-            void action('marketplace/remove', { id: entry.id, source: source }, entry.name + ' d\u00e9sinstall\u00e9');
-          }, 'danger')
-        : button('Installer', function () {
-            void action('marketplace/install', { id: entry.id, source: source }, entry.name + ' install\u00e9');
+    void mediaUrl(entry.id, 0, source).then(function (url) { if (url) image.src = url; });
+    var needsUpdate = installedVersion !== undefined && compareVersions(entry.version, installedVersion) > 0;
+    var primary = installedVersion === undefined
+      ? button('Installer', function () {
+          void action('marketplace/install', { id: entry.id, source: source }, entry.name + ' install\u00e9');
+        }, 'primary')
+      : needsUpdate
+        ? button('Mettre \u00e0 jour', function () {
+            void action('marketplace/update', { id: entry.id, source: source }, entry.name + ' mis \u00e0 jour');
           }, 'primary')
-    ]);
-    return el('div', { class: 'sx-card' }, [
-      el('div', { class: 'sx-card-row' }, [thumb, el('div', { class: 'sx-card-main' }, [
-        el('h4', { class: 'sx-card-title', text: entry.name }),
-        el('div', { class: 'sx-card-meta', text: (entry.author || 'Auteur inconnu') + (entry.category ? ' \u00b7 ' + entry.category : '') }),
-        el('p', { class: 'sx-card-desc', text: entry.description || 'Aucune description.' }),
-        badges,
-        actions
-      ])])
+        : button('Install\u00e9', function () { /* already current */ });
+    if (installedVersion !== undefined && !needsUpdate) primary.disabled = true;
+    var score = entry.provenance && entry.validation
+      ? 'Valid\u00e9 \u00b7 ' + entry.validation.status
+      : trustOf(entry) === 'local' ? 'Catalogue local' : 'Catalogue sign\u00e9';
+    return el('article', { class: 'sx-store-card' }, [
+      art,
+      el('div', { class: 'sx-store-body' }, [
+        el('h4', { class: 'sx-store-name', text: entry.name }),
+        el('div', { class: 'sx-store-author', text: (entry.author || 'Auteur inconnu') + (entry.authorUrl ? ' \u00b7 GitHub' : '') }),
+        el('div', { class: 'sx-badges' }, statusBadges(entry, installedVersion)),
+        el('p', { class: 'sx-store-desc', text: entry.description || 'Aucune description fournie par le cr\u00e9ateur.' }),
+        el('div', { class: 'sx-store-footer' }, [
+          el('span', { class: 'sx-store-score', text: score }),
+          el('span', { class: 'sx-store-score', text: formatDate(entry.publishedAt) })
+        ]),
+        el('div', { class: 'sx-store-actions' }, [
+          button('D\u00e9tails', onDetails), primary
+        ])
+      ])
     ]);
   }
 
   async function renderMarketplace(payload, error) {
-    var entries = payload.data.entries.slice();
-    var query = state.search.trim().toLowerCase();
-    if (state.kind !== 'all') entries = entries.filter(function (entry) { return entry.kind === state.kind; });
-    if (query) entries = entries.filter(function (entry) {
-      return (entry.name + ' ' + entry.id + ' ' + (entry.description || '')).toLowerCase().indexOf(query) >= 0;
-    });
-    entries.sort(function (left, right) {
-      if (Boolean(left.featured) !== Boolean(right.featured)) return left.featured ? -1 : 1;
-      return String(left.name).toLowerCase() < String(right.name).toLowerCase() ? -1 : 1;
-    });
+    state.marketPayload = payload;
     var installedMap = {};
     payload.data.installed.forEach(function (item) { installedMap[item.id] = item.version; });
+    var query = state.search.trim().toLowerCase();
+    var entries = payload.data.entries.filter(function (entry) {
+      if (!matchesTab(entry, state.marketTab, installedMap)) return false;
+      if (!query) return true;
+      var haystack = [
+        entry.name, entry.id, entry.author, entry.category, entry.description,
+        (entry.features || []).join(' ')
+      ].join(' ').toLowerCase();
+      return haystack.indexOf(query) >= 0;
+    });
+    if (state.marketTab === 'new') {
+      entries.sort(function (left, right) {
+        return Date.parse(right.publishedAt || '') - Date.parse(left.publishedAt || '');
+      });
+    } else {
+      entries.sort(function (left, right) {
+        if (Boolean(left.featured) !== Boolean(right.featured)) return left.featured ? -1 : 1;
+        return String(left.name).toLowerCase() < String(right.name).toLowerCase() ? -1 : 1;
+      });
+    }
     function openDetails(entry) {
-      state.detail = { type: 'package', id: entry.id, source: entry.provenance ? entry.provenance.source : undefined };
+      state.detail = { type: 'package', id: entry.id, source: sourceOf(entry) };
       void loadView();
     }
-    var featured = state.kind === 'all' && !query
-      ? entries.filter(function (entry) { return entry.featured; })
-      : [];
-    var mainEntries = featured.length > 0
-      ? entries.filter(function (entry) { return !entry.featured; })
-      : entries;
-    var cards = mainEntries.map(function (entry) { return packageCard(entry, installedMap[entry.id], function () { openDetails(entry); }); });
-    var toolbar = el('div', { class: 'sx-toolbar' }, [
-      el('input', {
-        class: 'sx-input', type: 'search', placeholder: 'Rechercher un package\u2026', value: state.search,
-        oninput: function (event) { state.search = event.target.value; void renderCurrentFromCache(payload); }
-      }),
-      button('Tous', function () { state.kind = 'all'; void renderCurrentFromCache(payload); }, state.kind === 'all' ? 'primary' : ''),
-      button('Th\u00e8mes', function () { state.kind = 'theme'; void renderCurrentFromCache(payload); }, state.kind === 'theme' ? 'primary' : ''),
-      button('Extensions', function () { state.kind = 'extension'; void renderCurrentFromCache(payload); }, state.kind === 'extension' ? 'primary' : '')
-    ]);
+    var cards = entries.map(function (entry) {
+      return packageCard(entry, installedMap[entry.id], function () { openDetails(entry); });
+    });
+    if (state.marketTab === 'installed' && !query) {
+      var knownIds = {};
+      payload.data.entries.forEach(function (entry) { knownIds[entry.id] = true; });
+      payload.data.installed.filter(function (record) { return !knownIds[record.id]; }).forEach(function (record) {
+        cards.push(el('article', { class: 'sx-store-card' }, [
+          el('div', { class: 'sx-store-body' }, [
+            el('h4', { class: 'sx-store-name', text: record.id }),
+            el('div', { class: 'sx-store-author', text: 'Installation locale \u00b7 ' + record.kind }),
+            el('div', { class: 'sx-badges' }, [badge('v' + record.version), badge('local')]),
+            el('p', { class: 'sx-store-desc', text: 'Ce paquet est install\u00e9 mais n\\'appara\u00eet pas dans le catalogue affich\u00e9.' }),
+            el('div', { class: 'sx-store-actions' }, [
+              button('D\u00e9sinstaller', function () {
+                void action('marketplace/remove', { id: record.id }, record.id + ' d\u00e9sinstall\u00e9');
+              }, 'danger')
+            ])
+          ])
+        ]));
+      });
+    }
+    var tab = MARKET_TABS.find(function (item) { return item.id === state.marketTab; }) || MARKET_TABS[0];
+    var note = state.marketTab === 'popular'
+      ? 'S\u00e9lection curat\u00e9e dans le catalogue sign\u00e9 ; aucun score simul\u00e9.'
+      : state.marketTab === 'new'
+        ? 'Tri par date de publication fournie par le catalogue sign\u00e9.'
+        : state.marketTab === 'installed'
+          ? 'Paquets pr\u00e9sents dans le registre d\\'installation local.'
+          : entries.length + ' r\u00e9sultat(s) \u00b7 catalogue local et sources sign\u00e9es v\u00e9rifi\u00e9es.';
     var view = el('div', {}, [
-      toolbar,
-      featured.length > 0
-        ? section('S\u00e9lection', 'Paquets mis en avant dans le catalogue sign\u00e9.',
-            featured.map(function (entry) { return packageCard(entry, installedMap[entry.id], function () { openDetails(entry); }); }))
-        : null,
-      section('Marketplace', entries.length + ' r\u00e9sultat(s) \u00b7 sources sign\u00e9es et catalogue local.', cards.length ? cards : [empty('Aucun package ne correspond \u00e0 cette recherche.')])
+      storeHero(),
+      marketTabs(),
+      storeSection(
+        tab.label, note,
+        cards.length ? cards : [empty(query ? 'Aucune cr\u00e9ation ne correspond \u00e0 cette recherche.' : 'Aucune cr\u00e9ation dans cette cat\u00e9gorie.')]
+      )
     ]);
     return error ? withError(view, error) : view;
+  }
+
+  function infoCell(label, value) {
+    return el('div', { class: 'sx-info' }, [
+      el('span', { text: label }),
+      el('strong', { text: value || '\u2014' })
+    ]);
+  }
+
+  function permissionRow(permission) {
+    return el('div', { class: 'sx-permission' }, [
+      el('code', { text: permission }),
+      el('span', { text: PERMISSION_HELP[permission] || 'Permission d\u00e9clar\u00e9e par le cr\u00e9ateur.' })
+    ]);
   }
 
   async function renderPackageDetails(payload) {
     var details = payload.data;
     var entry = details.entry;
-    var source = entry.provenance ? entry.provenance.source : undefined;
-    var thumb = el('img', { class: 'sx-thumb', alt: '', src: '' });
-    void mediaUrl(entry.id, 0, source).then(function (url) { if (url) thumb.src = url; });
-    var compatibility = details.compatibilityIssues.length
-      ? el('div', { class: 'sx-error', text: details.compatibilityIssues.join(' \u00b7 ') })
-      : badge('Compatible', 'good');
+    var source = sourceOf(entry);
+    var heroImage = el('img', { alt: '', src: '' });
+    void mediaUrl(entry.id, 0, source).then(function (url) { if (url) heroImage.src = url; });
+    var installed = details.installedVersion !== null;
+    var needsUpdate = installed && compareVersions(entry.version, details.installedVersion) > 0;
+    var primary = !installed
+      ? button('Installer', function () {
+          void action('marketplace/install', { id: entry.id, source: source }, entry.name + ' install\u00e9');
+        }, 'primary')
+      : needsUpdate
+        ? button('Mettre \u00e0 jour', function () {
+            void action('marketplace/update', { id: entry.id, source: source }, entry.name + ' mis \u00e0 jour');
+          }, 'primary')
+        : button('Install\u00e9', function () { /* already current */ });
+    if (installed && !needsUpdate) primary.disabled = true;
+    var actions = el('div', { class: 'sx-store-actions' }, [
+      primary,
+      installed ? button('D\u00e9sinstaller', function () {
+        void action('marketplace/remove', { id: entry.id, source: source }, entry.name + ' d\u00e9sinstall\u00e9');
+      }, 'danger') : null,
+      button('Retour', function () { state.detail = null; void loadView(); })
+    ].filter(Boolean));
+    var links = el('div', { class: 'sx-links' }, [
+      entry.authorUrl ? el('a', { class: 'sx-btn', href: entry.authorUrl, target: '_blank', rel: 'noopener noreferrer', text: 'Profil GitHub' }) : null,
+      entry.repository ? el('a', { class: 'sx-btn', href: entry.repository, target: '_blank', rel: 'noopener noreferrer', text: 'D\u00e9p\u00f4t source' }) : null,
+      entry.homepage ? el('a', { class: 'sx-btn', href: entry.homepage, target: '_blank', rel: 'noopener noreferrer', text: 'Site officiel' }) : null
+    ].filter(Boolean));
+    var features = (entry.features || []).length
+      ? el('ul', { class: 'sx-list' }, (entry.features || []).map(function (feature) {
+          return el('li', { text: feature });
+        }))
+      : el('p', { class: 'sx-section-note', text: 'Aucune fonctionnalit\u00e9 d\u00e9clar\u00e9e.' });
+    var permissions = (entry.permissions || []).length
+      ? el('div', {}, (entry.permissions || []).map(permissionRow))
+      : el('p', { class: 'sx-section-note', text: 'Aucune permission \u00e9tendue ; aucun acc\u00e8s r\u00e9seau ou stockage n\\'est autoris\u00e9.' });
+    var gallery = el('div', { class: 'sx-screens' }, (entry.screenshots || []).map(function (relative, index) {
+      var image = el('img', { class: 'sx-screen', alt: 'Capture ' + (index + 1), src: '' });
+      void mediaUrl(entry.id, index, source).then(function (url) { if (url) image.src = url; });
+      return image;
+    }));
     var dependencies = details.dependencies.length
       ? el('ul', { class: 'sx-list' }, details.dependencies.map(function (dependency) {
           return el('li', {}, [
@@ -450,35 +743,117 @@ export function panelJs(token: string | undefined): string {
           ]);
         }))
       : el('p', { class: 'sx-section-note', text: 'Aucune d\u00e9pendance.' });
-    var installed = details.installedVersion !== null;
-    var actions = el('div', { class: 'sx-card-actions' }, [
-      installed
-        ? button('D\u00e9sinstaller', function () {
-            void action('marketplace/remove', { id: entry.id, source: source }, entry.name + ' d\u00e9sinstall\u00e9');
-          }, 'danger')
-        : button('Installer', function () {
-            void action('marketplace/install', { id: entry.id, source: source }, entry.name + ' install\u00e9');
-          }, 'primary'),
-      button('Retour', function () { state.detail = null; void loadView(); })
-    ]);
+    var compatibility = details.compatibilityIssues.length
+      ? el('div', { class: 'sx-error', text: details.compatibilityIssues.join(' \u00b7 ') })
+      : badge('Compatible avec cet environnement', 'good');
+    var provenance = entry.provenance
+      ? entry.provenance.source + ' \u00b7 ' + entry.provenance.trust + ' \u00b7 ' + entry.provenance.signatureCount + ' signature(s)'
+      : 'Catalogue local';
     return el('div', {}, [
-      el('button', { type: 'button', class: 'sx-btn sx-back', text: '\u2190 Marketplace', onclick: function () { state.detail = null; void loadView(); } }),
-      el('div', { class: 'sx-card' }, [
-        el('div', { class: 'sx-card-row' }, [thumb, el('div', { class: 'sx-card-main' }, [
-          el('h3', { class: 'sx-card-title', text: entry.name }),
-          el('div', { class: 'sx-card-meta', text: (entry.author || 'Auteur inconnu') + ' \u00b7 v' + entry.version }),
-          el('p', { class: 'sx-card-desc', text: entry.description || 'Aucune description.' }),
-          el('div', { class: 'sx-badges' }, [
-            entry.featured ? badge('\u2605 S\u00e9lection', 'featured') : null,
-            badge(entry.kind, 'accent'),
-            badge(entry.provenance ? entry.provenance.trust : (entry.trust || 'local'), 'verified'),
-            entry.provenance ? badge(entry.provenance.signatureCount + ' signature(s)', 'verified') : null,
-            entry.homepage ? el('a', { class: 'sx-badge', href: entry.homepage, target: '_blank', rel: 'noopener noreferrer', text: 'Site de l\\'\u00e9diteur' }) : null
+      el('button', {
+        type: 'button', class: 'sx-btn sx-back', text: '\u2190 Marketplace',
+        onclick: function () { state.detail = null; void loadView(); }
+      }),
+      el('div', { class: 'sx-detail-hero' }, [
+        el('div', { class: 'sx-detail-art' }, [heroImage]),
+        el('div', { class: 'sx-detail-body' }, [
+          el('p', { class: 'sx-eyebrow', text: isWidget(entry) ? 'Widget communautaire' : entry.kind }),
+          el('h3', { class: 'sx-detail-title', text: entry.name }),
+          el('div', { class: 'sx-detail-meta', text: (entry.author || 'Auteur inconnu') + ' \u00b7 v' + entry.version }),
+          el('p', { class: 'sx-detail-desc', text: entry.description || 'Aucune description fournie par le cr\u00e9ateur.' }),
+          el('div', { class: 'sx-badges' }, statusBadges(entry, details.installedVersion || undefined)),
+          el('div', { class: 'sx-info-grid' }, [
+            infoCell('Cat\u00e9gorie', entry.category),
+            infoCell('Licence', entry.license),
+            infoCell('Publi\u00e9', formatDate(entry.publishedAt)),
+            infoCell('Validation', entry.provenance && entry.validation ? entry.validation.status : 'catalogue sign\u00e9'),
+            infoCell('Taille', entry.size ? Math.round(entry.size / 1024) + ' Ko' : null)
           ]),
-          el('div', { style: 'height:10px' }), compatibility,
-          el('h4', { class: 'sx-section-title', text: 'D\u00e9pendances' }), dependencies,
-          actions
-        ])])
+          el('div', { class: 'sx-subhead', text: 'Installation' }),
+          compatibility,
+          actions,
+          links
+        ])
+      ]),
+      (entry.screenshots || []).length
+        ? section('Captures', 'Images v\u00e9rifi\u00e9es par SHA-256 avant affichage.', [gallery])
+        : null,
+      section('Fonctionnalit\u00e9s', 'D\u00e9clarations fournies par le cr\u00e9ateur.', [features]),
+      section('Permissions', 'Acc\u00e8s explicites et sandbox\u00e9s, valid\u00e9s \u00e0 l\\'installation.', [permissions]),
+      section('D\u00e9pendances', 'Paquets requis pour une installation coh\u00e9rente.', [dependencies]),
+      section('Historique', 'Journal des versions publi\u00e9 par le cr\u00e9ateur.', [
+        el('pre', { class: 'sx-code', text: entry.changelog || 'Aucun historique fourni.' })
+      ]),
+      section('Provenance', 'Source immuable et empreinte du manifeste.', [
+        el('div', { class: 'sx-card' }, [
+          el('div', { class: 'sx-card-meta', text: provenance }),
+          el('pre', { class: 'sx-code', text: entry.integrity['manifest.json'] || 'Aucune empreinte.' })
+        ])
+      ])
+    ].filter(Boolean));
+  }
+
+  function renderCreator(payload) {
+    var info = payload.data;
+    var steps = [
+      ['1', 'G\u00e9n\u00e9rer le projet', 'Utilisez le mod\u00e8le officiel depuis le d\u00e9p\u00f4t StremioX, ou la commande CLI locale, pour cr\u00e9er un projet qui vous appartient.'],
+      ['2', 'D\u00e9crire la cr\u00e9ation', 'Renseignez ' + info.manifestFile + ' avec l\\'auteur, le d\u00e9p\u00f4t GitHub, les captures, les permissions et les empreintes SHA-256.'],
+      ['3', 'Valider localement', 'La CLI v\u00e9rifie les deux manifestes, les hashes, la compatibilit\u00e9 et analyse statiquement le code source du sandbox.'],
+      ['4', 'Proposer une publication', 'Poussez un tag immuable, puis ouvrez une Pull Request dans le d\u00e9p\u00f4t central. GitHub Actions valide avant signature.']
+    ].map(function (item) {
+      return el('div', { class: 'sx-step' }, [
+        el('span', { class: 'sx-step-number', text: item[0] }),
+        el('h4', { text: item[1] }),
+        el('p', { text: item[2] })
+      ]);
+    });
+    var ruleList = el('ul', { class: 'sx-list' }, info.rules.map(function (rule) {
+      return el('li', { text: rule });
+    }));
+    var permissionList = el('div', { class: 'sx-badges' }, info.extensionPermissions.map(function (permission) {
+      return badge(permission, 'accent');
+    }));
+    var command = [
+      'stremiox marketplace publish template . --kind theme --id my-theme --name "My Theme"',
+      '  --author "Your Name" --author-url https://github.com/YOU',
+      '  --repository https://github.com/YOU/my-stremiox-theme',
+      '',
+      'stremiox marketplace publish validate .',
+      '  --raw-base https://raw.githubusercontent.com/YOU/my-stremiox-theme/v1.0.0'
+    ].join('\\n');
+    var links = [
+      ['Guide de publication', info.links.guide],
+      ['Mod\u00e8le officiel', info.links.template],
+      ['R\u00e8gles', info.links.rules],
+      ['D\u00e9p\u00f4t du catalogue', info.links.catalog],
+      ['Ouvrir une PR', info.links.submit]
+    ].map(function (item) {
+      return el('a', {
+        class: 'sx-btn', href: item[1], target: '_blank', rel: 'noopener noreferrer', text: item[0]
+      });
+    });
+    return el('div', {}, [
+      el('div', { class: 'sx-store-hero' }, [
+        el('p', { class: 'sx-eyebrow', text: 'Creator Space' }),
+        el('h3', { class: 'sx-store-title', text: 'Espace cr\u00e9ateur' }),
+        el('p', {
+          class: 'sx-store-subtitle',
+          text: 'Publiez vos cr\u00e9ations depuis votre propre d\u00e9p\u00f4t GitHub. StremioX ne demande jamais d\\'identifiants GitHub.'
+        })
+      ]),
+      section('Parcours de publication', 'Quatre \u00e9tapes v\u00e9rifiables, sans compte ni secret dans l\\'application.', [
+        el('div', { class: 'sx-steps' }, steps)
+      ]),
+      el('div', { style: 'height:14px' }),
+      section('R\u00e8gles de s\u00e9curit\u00e9', 'Ces r\u00e8gles sont appliqu\u00e9es par la validation locale et par GitHub Actions.', [ruleList]),
+      el('div', { style: 'height:14px' }),
+      section('Permissions des extensions', 'Seules ces permissions sandbox\u00e9es sont accept\u00e9es.', [permissionList]),
+      el('div', { style: 'height:14px' }),
+      section('Commandes locales', 'G\u00e9n\u00e9ration et validation re\u00e9elles ; aucune cr\u00e9ation factice n\\'est ajout\u00e9e au catalogue.', [
+        el('div', { class: 'sx-card' }, [
+          el('pre', { class: 'sx-code', text: command }),
+          el('div', { class: 'sx-links' }, links)
+        ])
       ])
     ]);
   }
@@ -621,7 +996,7 @@ export function panelJs(token: string | undefined): string {
     });
     var browse = el('div', { class: 'sx-card' }, [
       el('p', { class: 'sx-card-desc', text: 'Les extensions du catalogue sont dans le Marketplace, avec licence, version et source sign\u00e9e.' }),
-      el('div', { class: 'sx-card-actions' }, [button('Ouvrir le Marketplace', function () { state.kind = 'extension'; state.view = 'marketplace'; renderTabs(); void loadView(); }, 'primary')])
+      el('div', { class: 'sx-card-actions' }, [button('Ouvrir le Marketplace', function () { state.marketTab = 'extensions'; state.view = 'marketplace'; renderTabs(); void loadView(); }, 'primary')])
     ]);
     return el('div', {}, [
       section('Extensions install\u00e9es', 'Permissions sandbox\u00e9es : badge, notice, style-css.', cards.length ? cards : [empty('Aucune extension install\u00e9e.')]),
@@ -772,6 +1147,7 @@ export function panelJs(token: string | undefined): string {
         view = await renderPackageDetails(detailPayload);
       } else if (state.view === 'home') view = await renderHome(payload);
       else if (state.view === 'marketplace') view = await renderMarketplace(payload, null);
+      else if (state.view === 'creator') view = await renderCreator(payload);
       else if (state.view === 'themes') view = await renderThemes(payload);
       else if (state.view === 'extensions') view = await renderExtensions(payload);
       else if (state.view === 'updates') view = await renderUpdates(payload);
@@ -789,7 +1165,7 @@ export function panelJs(token: string | undefined): string {
     setBusy(true);
     try {
       var routes = {
-        home: 'state', marketplace: 'marketplace', themes: 'themes',
+        home: 'state', marketplace: 'marketplace', creator: 'marketplace/creator', themes: 'themes',
         extensions: 'extensions', settings: 'settings', updates: 'updates', about: 'about'
       };
       var payload = (state.view === 'marketplace' && state.detail)
@@ -819,8 +1195,8 @@ export function panelJs(token: string | undefined): string {
       el('header', { class: 'sx-header' }, [
         el('div', { class: 'sx-title-row' }, [
           el('div', {}, [
-            el('h2', { class: 'sx-title', text: 'StremioX' }),
-            el('p', { class: 'sx-subtitle', text: 'Personnalisation int\u00e9gr\u00e9e \u00b7 v' + VERSION })
+            el('h2', { id: 'stremiox-header-title', class: 'sx-title', text: 'StremioX' }),
+            el('p', { id: 'stremiox-header-subtitle', class: 'sx-subtitle', text: 'Personnalisation int\u00e9gr\u00e9e \u00b7 v' + VERSION })
           ]),
           el('span', { class: 'sx-header-hint', text: 'Ctrl + Maj + S' }),
           el('button', { type: 'button', class: 'sx-close', 'aria-label': 'Fermer', text: '\u00d7', onclick: function () { toggle(false); } })

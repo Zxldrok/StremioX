@@ -93,6 +93,7 @@ stremiox uninstall --confirm           # restore the patch and stop the overlay
 | `themes list \| install \| enable \| disable \| uninstall` | Implemented |
 | `extensions list \| install \| enable \| disable \| uninstall` | Implemented |
 | `marketplace browse \| show \| overview \| install \| update \| remove \| sources \| sources audit` | Implemented — `market` is an alias |
+| `marketplace publish info \| validate \| template` | Implemented — credential-free creator project generation and validation |
 | `completion powershell` / `completion pwsh` | Implemented — static offline completer |
 
 Do not rely on commands marked **Planned**.
@@ -114,10 +115,11 @@ The generated script is static and offline: it never calls `stremiox`, opens a s
 
 ### Integrated control panel
 
-When the overlay is active, a small `SX` launcher appears in the official Stremio window. Press `Ctrl` + `Shift` + `S` to toggle the panel, or `Escape` to close it. It opens a namespaced drawer with seven real tabs:
+When the overlay is active, a small `SX` launcher appears in the official Stremio window. Press `Ctrl` + `Shift` + `S` to toggle the panel, or `Escape` to close it. It opens a namespaced drawer with eight real tabs:
 
 - **Home** — active patch, overlay runtime and StremioX state.
-- **Marketplace** — verified catalog entries, signed "Selection" badges, trust/signature badges, metadata details and install/update actions.
+- **Marketplace** — a dark storefront with instant search, category tabs, real screenshots, trust/signature badges, detail views and install/update/uninstall actions.
+- **Creator space** — the real `stremiox.json` rules, extension permission allowlist and credential-free CLI commands for GitHub publication.
 - **Themes** — enable, disable, remove and isolated preview, plus a thumbnail gallery rendered in sandboxed iframes.
 - **Extensions** — permission-aware extension management.
 - **Settings** — signed sources, read-only source audit, diagnostics and runtime status.
@@ -157,7 +159,7 @@ pnpm cli -- marketplace browse --scope all --json
 pnpm cli -- marketplace install violet-accent --confirm
 ```
 
-Without `--source`, installs and updates stay local. Signing rules, the signed `featured` field and the read-only source audit are documented in `docs/MARKETPLACE_PUBLISHERS.md`; provenance and source registration are in `docs/PHASE13_REMOTE_MARKETPLACE.md`.
+Without `--source`, installs and updates stay local. Community creators publish from their own GitHub repositories through signed submissions and GitHub Actions; no GitHub credentials are requested inside StremioX. Signing rules, the signed `featured` field and the read-only source audit are documented in `docs/MARKETPLACE_PUBLISHERS.md`; the full creator flow and storefront behavior are in `docs/COMMUNITY_MARKETPLACE.md`; provenance and source registration are in `docs/PHASE13_REMOTE_MARKETPLACE.md`.
 
 ---
 
@@ -242,6 +244,7 @@ pnpm cli -- --help
 | [Phase 14 stability](docs/PHASE14_STABILITY.md) | Release, self-update and control panel verification |
 | [Phase 15 product polish](docs/PHASE15_PRODUCT_POLISH.md) | Doctor, deterministic release, panel polish, site and marketplace curation |
 | [Phase 16 PowerShell completion](docs/PHASE16_POWERSHELL_COMPLETION.md) | Static offline command/flag/value completion and validation |
+| [Community Marketplace](docs/COMMUNITY_MARKETPLACE.md) | Creator repositories, PR validation, signed publication and storefront |
 | [Marketplace publishers](docs/MARKETPLACE_PUBLISHERS.md) | Catalog signing, `featured` and source auditing |
 | [Local UI overlay](docs/PHASE8_LOCAL_UI_OVERLAY.md) | Overlay and proxy design |
 | [Themes](docs/PHASE9_THEMES.md) | Manifest format and composition |
@@ -255,7 +258,7 @@ pnpm cli -- --help
 
 ## Status
 
-Phases 1–16 are implemented and verified, including `doctor` and static PowerShell completion. StremioX currently targets Windows x64 and has been validated against Stremio Desktop `4.4.181`.
+Phases 1–16 and the Community Marketplace are implemented and verified, including `doctor`, static PowerShell completion and GitHub-driven creator publication. StremioX currently targets Windows x64 and has been validated against Stremio Desktop `4.4.181`.
 
 ## License
 

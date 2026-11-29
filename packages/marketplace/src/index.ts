@@ -8,6 +8,7 @@ export * from "./detector.js";
 export * from "./paths.js";
 export * from "./security.js";
 export * from "./validation.js";
+export * from "./creator.js";
 export * from "./dependencies.js";
 export * from "./state.js";
 export * from "./catalog.js";

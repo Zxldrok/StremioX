@@ -1,3 +1,8 @@
 # Signed marketplace artifacts are hashed byte-for-byte. Disable Git's
 # line-ending conversion so Windows checkouts match the signed SHA-256 hashes.
 marketplace/community/** -text
+
+# Generated creator templates embed SHA-256 hashes of their exact bytes.
+# Disable conversion so Windows checkouts keep the validated LF hashes.
+templates/stremiox-addon-template/** -text
+templates/stremiox-marketplace/catalog/catalog.json -text

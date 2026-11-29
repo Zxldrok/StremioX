@@ -6,6 +6,8 @@ export const MARKETPLACE_SCHEMA_VERSION = 1;
 export const REMOTE_CATALOG_KIND = "stremiox-remote-catalog";
 export const REMOTE_CATALOG_SCHEMA_VERSION = 1;
 export const REMOTE_SIGNATURE_ALGORITHM = "ed25519";
+export const CREATOR_MANIFEST_FILE = "stremiox.json";
+export const CREATOR_MANIFEST_SCHEMA_VERSION = 1;
 
 export type MarketplaceKind = "theme" | "extension";
 export type MarketplaceTrust = "local" | "community" | "verified";
@@ -44,17 +46,123 @@ export interface CatalogProvenance {
   fetchedAt: string;
 }
 
+export type MarketplaceValidationStatus = "validated" | "pending" | "rejected";
+
+/** Result of the central catalog's automated review, carried inside the signed document. */
+export interface MarketplaceValidation {
+  status: MarketplaceValidationStatus;
+  validatedAt: string | null;
+  checks: string[];
+  workflowUrl?: string | null;
+}
+
+export interface CreatorLinks {
+  documentation: string;
+  guide: string;
+  template: string;
+  manifest: string;
+  submit: string;
+  rules: string;
+  catalog: string;
+}
+
+export const CREATOR_LINKS: CreatorLinks = {
+  documentation: "https://github.com/Zxldrok/StremioX/blob/main/docs/MARKETPLACE_PUBLISHERS.md",
+  guide: "https://github.com/Zxldrok/StremioX/blob/main/docs/COMMUNITY_MARKETPLACE.md",
+  template: "https://github.com/Zxldrok/StremioX/tree/main/templates/stremiox-addon-template",
+  manifest: "https://github.com/Zxldrok/StremioX/blob/main/docs/COMMUNITY_MARKETPLACE.md#3-stremioxjson",
+  submit: "https://github.com/Zxldrok/StremioX-Marketplace/pulls",
+  rules: "https://github.com/Zxldrok/StremioX/blob/main/docs/MARKETPLACE_PUBLISHERS.md#5-safety-rules-for-publishers",
+  catalog: "https://github.com/Zxldrok/StremioX-Marketplace",
+};
+
+export interface CreatorInfo {
+  manifestFile: string;
+  schemaVersion: number;
+  kinds: MarketplaceKind[];
+  extensionPermissions: string[];
+  rules: string[];
+  links: CreatorLinks;
+}
+
+/** Contributor-authored `stremiox.json` descriptor, before catalog publication. */
+export interface CreatorManifest {
+  schemaVersion: typeof CREATOR_MANIFEST_SCHEMA_VERSION;
+  kind: MarketplaceKind;
+  /** Optional forward-looking type label. Today only theme/extension packages install. */
+  creationType?: string | null;
+  id: string;
+  name: string;
+  version: string;
+  author: string;
+  authorUrl: string;
+  repository: string;
+  description: string;
+  publisher: string | null;
+  homepage: string | null;
+  license: string;
+  category: string;
+  features: string[];
+  screenshots: string[];
+  changelog: string | null;
+  publishedAt: string;
+  compatibility: MarketplaceCompatibility;
+  permissions: string[];
+  dependencies: MarketplaceDependency[];
+  /** POSIX path -> lowercase SHA-256 for every published file. */
+  integrity: Record<string, string>;
+}
+
+export interface CreatorProjectValidation {
+  manifest: CreatorManifest;
+  entry: MarketplaceEntry;
+  size: number;
+  files: string[];
+}
+
+export interface CreatorTemplateOptions {
+  kind: MarketplaceKind;
+  id: string;
+  name: string;
+  author: string;
+  authorUrl: string;
+  repository: string;
+  overwrite?: boolean;
+}
+
+export interface CreatorTemplateResult {
+  directory: string;
+  files: string[];
+}
+
+/** Parsed immutable GitHub raw base shared by local validation and PR validation. */
+export interface CreatorRawBase {
+  owner: string;
+  repository: string;
+  ref: string;
+  subpath: string[];
+  baseUrl: string;
+  repositoryUrl: string;
+}
+
 export interface MarketplaceEntry {
   kind: MarketplaceKind;
   id: string;
   name: string;
   version: string;
   author: string | null;
+  authorUrl?: string | null;
   description: string | null;
   publisher: string | null;
   license: string | null;
   homepage: string | null;
+  repository?: string | null;
   category: string | null;
+  /** Optional forward-looking type label; widgets are extensions with creationType 'widget'. */
+  creationType?: string | null;
+  features?: string[];
+  permissions?: string[];
+  validation?: MarketplaceValidation;
   /** Curated by the catalog publisher. Only trusted signed catalogs should set it. */
   featured?: boolean;
   changelog: string | null;
@@ -264,6 +372,7 @@ export interface MarketplaceOverview {
     remote: number;
     themes: number;
     extensions: number;
+    widgets: number;
   };
 }
 

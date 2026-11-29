@@ -7,6 +7,7 @@ import {
   installFromCatalog,
   isSafeRelativePath,
   MarketplaceValidationError,
+  normalizeIntegrityHash,
   resolveEntryRoot,
   validatePackage,
 } from "../src/index.js";
@@ -35,6 +36,16 @@ test("relative-path and source-URL guards reject traversal, absolute paths and i
   ]) {
     assert.throws(() => assertSafeSourceUrl(value), MarketplaceValidationError, value);
   }
+});
+
+test("integrity hashes accept uppercase hex and normalize it to lowercase", () => {
+  const digest = "a".repeat(63) + "F";
+  assert.equal(normalizeIntegrityHash(digest, "hash"), digest.toLowerCase());
+  assert.equal(normalizeIntegrityHash(`sha256:${digest}`, "hash"), digest.toLowerCase());
+  assert.throws(
+    () => normalizeIntegrityHash(`sha512:${digest}`, "hash"),
+    /unsupported or malformed integrity algorithm/,
+  );
 });
 
 test("absolute and traversal package sources are rejected before install", async () => {

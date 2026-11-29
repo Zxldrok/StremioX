@@ -233,7 +233,17 @@ test("injects the integrated panel while preserving customization layers", async
     assert.match(assets.js, /Galerie d/);
     assert.match(assets.js, /api\('doctor'\)/);
     assert.match(assets.js, /featured/);
+    assert.match(assets.js, /La communauté StremioX/);
+    assert.match(assets.js, /Espace créateur/);
+    assert.match(assets.js, /marketplace\/creator/);
+    assert.match(assets.js, /sx-store-grid/);
+    assert.match(assets.js, /sx-detail-art/);
+    assert.match(assets.js, /sx-permission/);
+    assert.match(assets.js, /Nouveautés/);
+    assert.match(assets.js, /Installés/);
     assert.match(assets.js, /window\.__PANEL_CUSTOM__/);
+    assert.doesNotThrow(() => new Function(assets.js));
+    assert.doesNotMatch(assets.js, /note\s*\/\s*5|téléchargements\s*:\s*\d/i);
     assert.ok(assets.js.indexOf("stremiox-launcher") < assets.js.indexOf("__PANEL_CUSTOM__"));
   } finally {
     await cleanup(root);
@@ -269,6 +279,11 @@ test("serves panel APIs through the token guard and real marketplace operations"
     assert.equal(details.status, 200, details.payload.message);
     assert.equal(details.payload.data.entry.id, "panel-theme");
     assert.deepEqual(details.payload.data.compatibilityIssues, []);
+
+    const creator = await api(base, "marketplace/creator");
+    assert.equal(creator.status, 200, creator.payload.message);
+    assert.equal(creator.payload.data.manifestFile, "stremiox.json");
+    assert.match(creator.payload.data.links.submit, /StremioX-Marketplace\/pulls/);
 
     const media = await fetch(`${base}/stremiox/api/marketplace/media?id=panel-theme&index=0`, {
       headers: { "x-stremiox-token": TOKEN },

@@ -1,6 +1,7 @@
 import { parseVersion, parseVersionRange, readJsonFile, hashFile, isFile } from "@stremiox/core";
 import {
   checkExtensionCompatibility,
+  EXTENSION_PERMISSIONS,
   isSafeExtensionId,
   parseExtensionManifest,
 } from "@stremiox/extensions";
@@ -36,6 +37,7 @@ import {
   type MarketplaceEntry,
   type MarketplaceKind,
   type MarketplaceTrust,
+  type MarketplaceValidation,
   type ResolvedPackage,
   type SourceTrust,
 } from "./types.js";
@@ -47,11 +49,11 @@ type AnyManifest =
   | ReturnType<typeof parseThemeManifest>
   | ReturnType<typeof parseExtensionManifest>;
 
-function isRecord(value: unknown): value is Record<string, unknown> {
+export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function readText(
+export function readText(
   value: unknown,
   label: string,
   maxLength: number,
@@ -73,7 +75,7 @@ function readText(
   return trimmed;
 }
 
-function readKind(value: unknown, label: string): MarketplaceKind {
+export function readKind(value: unknown, label: string): MarketplaceKind {
   if (value !== "theme" && value !== "extension") {
     throw new MarketplaceValidationError(`${label} must be 'theme' or 'extension'`);
   }
@@ -84,7 +86,7 @@ function isSafeId(kind: MarketplaceKind, id: string): boolean {
   return kind === "theme" ? isSafeThemeId(id) : isSafeExtensionId(id);
 }
 
-function assertSafeId(kind: MarketplaceKind, id: string, label: string): string {
+export function assertSafeId(kind: MarketplaceKind, id: string, label: string): string {
   if (!isSafeId(kind, id)) throw new MarketplaceValidationError(`${label} is not a safe ${kind} id`);
   return id;
 }
@@ -146,7 +148,7 @@ export function parseCatalogProvenance(value: unknown, label: string): CatalogPr
   };
 }
 
-function parseIntegrity(value: unknown): Record<string, string> {
+export function parseIntegrity(value: unknown): Record<string, string> {
   if (!isRecord(value)) throw new MarketplaceValidationError("integrity must be an object");
   const result: Record<string, string> = {};
   for (const [key, rawHash] of Object.entries(value)) {
@@ -160,7 +162,7 @@ function parseIntegrity(value: unknown): Record<string, string> {
   return result;
 }
 
-function parseCompatibility(value: unknown): MarketplaceCompatibility {
+export function parseCompatibility(value: unknown): MarketplaceCompatibility {
   if (!isRecord(value)) throw new MarketplaceValidationError("compatibility must be an object");
   const shellRange = readText(value.stremioShellRange, "compatibility.stremioShellRange", 120, {
     required: true,
@@ -179,7 +181,7 @@ function parseCompatibility(value: unknown): MarketplaceCompatibility {
   return { stremioShellRange: shellRange, stremioUiBuild: uiBuild, serverHash };
 }
 
-function parseDependencies(value: unknown, fallbackKind: MarketplaceKind): MarketplaceDependency[] {
+export function parseDependencies(value: unknown, fallbackKind: MarketplaceKind): MarketplaceDependency[] {
   if (value === undefined) return [];
   if (!Array.isArray(value)) throw new MarketplaceValidationError("dependencies must be an array");
   const result: MarketplaceDependency[] = [];
@@ -203,7 +205,7 @@ function parseDependencies(value: unknown, fallbackKind: MarketplaceKind): Marke
   return result;
 }
 
-function parseScreenshots(value: unknown): string[] {
+export function parseScreenshots(value: unknown): string[] {
   if (value === undefined) return [];
   if (!Array.isArray(value)) throw new MarketplaceValidationError("screenshots must be an array");
   const result: string[] = [];
@@ -222,6 +224,87 @@ function parseScreenshots(value: unknown): string[] {
     result.push(relativePath);
   }
   return result;
+}
+
+export function parseStringArray(value: unknown, label: string, maxItems: number, maxLength: number): string[] {
+  if (value === undefined || value === null) return [];
+  if (!Array.isArray(value)) throw new MarketplaceValidationError(`${label} must be an array`);
+  if (value.length > maxItems) throw new MarketplaceValidationError(`${label} exceeds ${maxItems} entries`);
+  const result: string[] = [];
+  for (const [index, item] of value.entries()) {
+    const text = readText(item, `${label}[${index}]`, maxLength, { required: true }) ?? "";
+    if (result.includes(text)) {
+      throw new MarketplaceValidationError(`${label} contains duplicate value: ${text}`);
+    }
+    result.push(text);
+  }
+  return result;
+}
+
+export function parseOptionalEntryUrl(
+  value: unknown,
+  label: string,
+  options: { required?: boolean; github?: boolean } = {},
+): string | null {
+  const text = readText(value, label, 500, { required: options.required === true });
+  if (text === null) return null;
+  const url = assertSafeSourceUrl(text, label);
+  if (options.github === true && !isGitHubUrl(url)) {
+    throw new MarketplaceValidationError(`${label} must point to github.com`);
+  }
+  return url;
+}
+
+export function isGitHubUrl(url: string): boolean {
+  try {
+    const hostname = new URL(url).hostname.toLowerCase();
+    return hostname === "github.com" || hostname === "www.github.com";
+  } catch {
+    return false;
+  }
+}
+
+export function parseCreationType(value: unknown, label: string): string | null {
+  const text = readText(value, label, 40);
+  if (text === null) return null;
+  if (!/^[a-z0-9][a-z0-9_-]{0,39}$/.test(text)) {
+    throw new MarketplaceValidationError(`${label} is not a safe creation type`);
+  }
+  return text;
+}
+
+export function parseEntryPermissions(value: unknown, kind: MarketplaceKind, label: string): string[] {
+  const permissions = parseStringArray(value, label, EXTENSION_PERMISSIONS.length, 40);
+  if (kind === "theme" && permissions.length > 0) {
+    throw new MarketplaceValidationError(`${label} must be empty for themes`);
+  }
+  for (const permission of permissions) {
+    if (!EXTENSION_PERMISSIONS.includes(permission as (typeof EXTENSION_PERMISSIONS)[number])) {
+      throw new MarketplaceValidationError(`${label} contains an unsupported permission: ${permission}`);
+    }
+  }
+  return permissions;
+}
+
+export function parseValidation(value: unknown, label: string): MarketplaceValidation | undefined {
+  if (value === undefined || value === null) return undefined;
+  if (!isRecord(value)) throw new MarketplaceValidationError(`${label} must be an object`);
+  const status = readText(value.status, `${label}.status`, 20, { required: true });
+  if (status !== "validated" && status !== "pending" && status !== "rejected") {
+    throw new MarketplaceValidationError(`${label}.status is not a supported validation status`);
+  }
+  const validatedAt = readText(value.validatedAt, `${label}.validatedAt`, 40);
+  if (validatedAt !== null && Number.isNaN(Date.parse(validatedAt))) {
+    throw new MarketplaceValidationError(`${label}.validatedAt must be an ISO date`);
+  }
+  const checks = parseStringArray(value.checks, `${label}.checks`, 24, 80);
+  const workflowUrl = parseOptionalEntryUrl(value.workflowUrl, `${label}.workflowUrl`);
+  return {
+    status,
+    validatedAt,
+    checks,
+    ...(workflowUrl === null ? {} : { workflowUrl }),
+  };
 }
 
 function parseFileUrlMap(value: unknown, label: string): Record<string, string> {
@@ -303,6 +386,16 @@ export function parseMarketplaceEntry(value: unknown, index: number): Marketplac
   const provenance = value.provenance === undefined || value.provenance === null
     ? undefined
     : parseCatalogProvenance(value.provenance, `${label}.provenance`);
+  const authorUrl = parseOptionalEntryUrl(value.authorUrl, `${label}.authorUrl`, { github: true });
+  const repository = parseOptionalEntryUrl(value.repository, `${label}.repository`, { github: true });
+  // Legacy catalogs store homepage as free-form metadata. It is never fetched,
+  // so keep the permissive parser for backward compatibility; creator manifests
+  // still require an HTTPS homepage through parseCreatorManifest.
+  const homepage = readText(value.homepage, `${label}.homepage`, 300);
+  const creationType = parseCreationType(value.creationType, `${label}.creationType`);
+  const features = parseStringArray(value.features, `${label}.features`, 12, 160);
+  const permissions = parseEntryPermissions(value.permissions, kind, `${label}.permissions`);
+  const validation = parseValidation(value.validation, `${label}.validation`);
 
   const entry: MarketplaceEntry = {
     kind,
@@ -310,11 +403,17 @@ export function parseMarketplaceEntry(value: unknown, index: number): Marketplac
     name: readText(value.name, `${label}.name`, 120, { required: true }) ?? "",
     version,
     author: readText(value.author, `${label}.author`, 120),
+    ...(authorUrl === null ? {} : { authorUrl }),
     description: readText(value.description, `${label}.description`, 500),
     publisher: readText(value.publisher, `${label}.publisher`, 120),
     license: readText(value.license, `${label}.license`, 80),
-    homepage: readText(value.homepage, `${label}.homepage`, 300),
+    homepage,
+    ...(repository === null ? {} : { repository }),
     category: readText(value.category, `${label}.category`, 80),
+    ...(creationType === null ? {} : { creationType }),
+    ...(features.length === 0 ? {} : { features }),
+    ...(permissions.length === 0 ? {} : { permissions }),
+    ...(validation === undefined ? {} : { validation }),
     ...(value.featured === true ? { featured: true } : {}),
     changelog: readText(value.changelog, `${label}.changelog`, 2000),
     publishedAt,

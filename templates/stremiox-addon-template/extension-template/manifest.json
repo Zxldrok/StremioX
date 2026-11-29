@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "id": "template-extension",
+  "name": "StremioX Extension Template",
+  "version": "1.0.0",
+  "author": "StremioX Community",
+  "description": "Official StremioX extension template.",
+  "stremioShellRange": ">=4.4.0 <=4.5.0",
+  "stremioUiBuild": null,
+  "files": {
+    "css": [],
+    "assets": []
+  },
+  "requires": [],
+  "integrity": {
+    "main.js": "db26181f7c391db1c5d8e0834f8a1e1aa3c0e4cc2848abfea2eedc05d60d8728"
+  },
+  "permissions": [
+    "notice"
+  ],
+  "entrypoint": "main.js"
+}

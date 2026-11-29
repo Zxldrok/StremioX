@@ -1,0 +1,53 @@
+name: Validate creator submission
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "submissions/**"
+      - "catalog/curation.json"
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout marketplace pull request
+        uses: actions/checkout@v4
+        with:
+          path: marketplace
+
+      - name: Checkout StremioX tooling
+        uses: actions/checkout@v4
+        with:
+          repository: Zxldrok/StremioX
+          ref: ${{ vars.STREMIOX_TOOLING_REF || 'main' }}
+          path: stremiox
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 11.29.0
+          run_install: false
+
+      - name: Install Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: stremiox/pnpm-lock.yaml
+
+      - name: Install dependencies
+        working-directory: stremiox
+        run: pnpm install --frozen-lockfile
+
+      - name: Build marketplace tooling
+        working-directory: stremiox
+        run: pnpm build
+
+      - name: Validate every submission and curation change
+        working-directory: stremiox
+        shell: pwsh
+        run: node tools/build-community-catalog.mjs --root ../marketplace --baseline ../marketplace/catalog/catalog.json --curation ../marketplace/catalog/curation.json --output "$env:RUNNER_TEMP\catalog.unsigned.json" --json

@@ -7,8 +7,9 @@ import { STREMIOX_VERSION } from "@stremiox/core";
  */
 const THEME_COMMANDS = ["list", "install", "enable", "disable", "uninstall"];
 const EXTENSION_COMMANDS = [...THEME_COMMANDS];
-const MARKETPLACE_COMMANDS = ["browse", "show", "overview", "install", "update", "remove", "sources"];
+const MARKETPLACE_COMMANDS = ["browse", "show", "overview", "install", "update", "remove", "sources", "publish"];
 const SOURCE_COMMANDS = ["list", "audit", "add-default", "add", "remove", "refresh"];
+const PUBLISH_COMMANDS = ["info", "validate", "template"];
 
 const SUBCOMMANDS: Record<string, string[]> = {
   __root: [
@@ -20,11 +21,13 @@ const SUBCOMMANDS: Record<string, string[]> = {
   overlay: ["start", "status", "stop", "serve"],
   completion: ["powershell", "pwsh"],
   "marketplace.sources": SOURCE_COMMANDS,
+  "marketplace.publish": PUBLISH_COMMANDS,
 };
 for (const alias of ["themes", "theme"]) SUBCOMMANDS[alias] = THEME_COMMANDS;
 for (const alias of ["extensions", "extension"]) SUBCOMMANDS[alias] = EXTENSION_COMMANDS;
 for (const alias of ["marketplace", "market"]) SUBCOMMANDS[alias] = MARKETPLACE_COMMANDS;
 for (const alias of ["marketplace.sources", "market.sources"]) SUBCOMMANDS[alias] = SOURCE_COMMANDS;
+for (const alias of ["marketplace.publish", "market.publish"]) SUBCOMMANDS[alias] = PUBLISH_COMMANDS;
 
 const FLAGS: Record<string, string[]> = {
   __root: ["--help", "--version"],
@@ -68,6 +71,11 @@ const FLAGS: Record<string, string[]> = {
   ],
   "marketplace.sources.remove": ["--confirm", "--json"],
   "marketplace.sources.refresh": ["--json"],
+  "marketplace.publish.info": ["--json"],
+  "marketplace.publish.validate": ["--raw-base", "--json"],
+  "marketplace.publish.template": [
+    "--kind", "--id", "--name", "--author", "--author-url", "--repository", "--force", "--json",
+  ],
 };
 for (const alias of ["theme", "themes"]) {
   for (const [suffix, flags] of Object.entries(FLAGS)) {

@@ -1,0 +1,39 @@
+{
+  "schemaVersion": 1,
+  "kind": "extension",
+  "id": "template-extension",
+  "name": "StremioX Extension Template",
+  "version": "1.0.0",
+  "author": "StremioX Community",
+  "authorUrl": "https://github.com/Zxldrok",
+  "repository": "https://github.com/Zxldrok/StremioX-Addon-Template",
+  "description": "Official StremioX extension template, ready for your changes.",
+  "publisher": "StremioX Community",
+  "homepage": "https://github.com/Zxldrok/StremioX-Addon-Template",
+  "license": "MIT",
+  "category": "utility",
+  "creationType": "utility",
+  "features": [
+    "Explicit notice permission",
+    "Sandboxed extension runtime"
+  ],
+  "screenshots": [
+    "screenshots/preview.svg"
+  ],
+  "changelog": "Template bootstrap.",
+  "publishedAt": "1970-01-01T00:00:00.000Z",
+  "compatibility": {
+    "stremioShellRange": ">=4.4.0 <=4.5.0",
+    "stremioUiBuild": null,
+    "serverHash": null
+  },
+  "permissions": [
+    "notice"
+  ],
+  "dependencies": [],
+  "integrity": {
+    "manifest.json": "475cb293302bbf04b5c53550034c4cb08cd3718c50a22947005b37f20aa9d867",
+    "main.js": "db26181f7c391db1c5d8e0834f8a1e1aa3c0e4cc2848abfea2eedc05d60d8728",
+    "screenshots/preview.svg": "d00b5f73b30d41bcb08bad336704de9ce8c934fe675c99664d98e1c650668049"
+  }
+}
