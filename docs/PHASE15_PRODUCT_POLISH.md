@@ -14,7 +14,7 @@ Phase 15 adds five enhancements without replacing any existing component: determ
 - Signed marketplace bytes under `marketplace/community/` are excluded from normalization: their hashes are covered by the catalog signature and must remain byte-identical.
 - `tools/validate-release.mjs` requires `MANIFEST.json` and checks its version, exact file coverage, duplicate entries, sizes and digests against the archive bytes. The existing tag/version, asset-name, sidecar and package-version checks still apply.
 - Verified locally: two consecutive `pnpm release:pack` runs produced identical SHA-256 values; simulating a CRLF checkout of `install.ps1` also produced the identical archive hash.
-- Release artifact: `stremiox-0.2.1-windows-x64.zip` plus `stremiox-0.2.1-windows-x64.zip.sha256`. The published CI-built checksum is recorded in `docs/STATUS.md` after publication; local source changes can change the pre-publish hash.
+- Release artifact: `stremiox-0.2.1-windows-x64.zip` plus `stremiox-0.2.1-windows-x64.zip.sha256`. Published archive SHA-256: `71c68efa68403aad9293f4a16b7b4f29b20040b11b96db9f318563634bb9ed92`; published sidecar SHA-256: `e0a5d13a02624ba3fb49a69f5937581968696b575d8e4c9b166ae63738a9db48`. The release contains exactly those two assets.
 
 ## 2. `stremiox doctor`
 
@@ -56,4 +56,6 @@ Phase 15 adds five enhancements without replacing any existing component: determ
 - `pnpm release:pack` + `pnpm validate:release`: manifest coverage and digests verified; repeat builds byte-identical.
 - `pnpm cli -- doctor --offline --json` and `pnpm cli -- marketplace sources audit --json`: verified with isolated state and no network.
 - Panel JavaScript syntax re-checked with `new Function(js)`; overlay suite covers panel APIs and doctor route.
+- CI run `46220073588`, Pages run `46220280492` and Release run `46220346107` succeeded. The deployed site was browser-verified at `https://zxldrok.github.io/StremioX/` (HTTP 200, no console errors, working copy button). The public one-liner was verified in an isolated environment: release `v0.2.1`, checksum verified, shim created, CLI reported `0.2.1`, and user `PATH` unchanged.
+- Isolated installer/update/uninstall and backup/restore smoke tests passed with 0.2.1 state; a tampered checksum was rejected before installation, and a drifted shortcut was restored with a pre-restore safety backup.
 - Isolation rule: every Phase 15 test used temporary directories for `APPDATA`, `LOCALAPPDATA`, install, bin and temp paths. A test helper argument-order mistake briefly wrote a temporary diagnostic catalog to the real `%APPDATA%\StremioX\marketplace`; the created directory was inspected and removed immediately, and the helper was corrected before re-running tests. No Stremio installation file, shortcut, account, library or credential was touched, and subsequent runs confirmed the real marketplace directory remains absent.

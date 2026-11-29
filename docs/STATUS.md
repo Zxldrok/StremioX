@@ -65,10 +65,11 @@ Last updated: 2026-11-29
 | Polished control panel | `Ctrl`+`Shift`+`S` toggle, `Escape` close, busy/info/success/error toasts, signed "★ Sélection" badges, trust/signature badges, theme thumbnail gallery, explicit update-check state and offline diagnostics; generated panel JavaScript passes `new Function(js)` and overlay API tests |
 | GitHub Pages landing page | `docs-site/` static assets and `.github/workflows/pages.yml` deploy the site at `https://zxldrok.github.io/StremioX/` |
 | Phase 15 documentation | `docs/PHASE15_PRODUCT_POLISH.md` and `docs/MARKETPLACE_PUBLISHERS.md` record doctor, deterministic release, panel polish, site, signed curation and publisher rules |
+| Published release and site | `CI` run `46220073588`, Pages run `46220280492` and Release run `46220346107` succeeded; `https://zxldrok.github.io/StremioX/` returned HTTP 200 with no console errors, and the public one-liner installed `0.2.1` in an isolated `APPDATA`/`LOCALAPPDATA`/bin/install root with user `PATH` unchanged |
 
 Current totals after all phases: `pnpm test` → **107 tests, 104 passed, 3 skipped** (core 5, detector 9, themes 9, extensions 12, backup 12 pass + 2 skip, marketplace 22 pass + 1 skip, overlay 15, patcher 8, doctor 5, cli 7). All three skips are Windows `EPERM` on file-symlink creation in tests; junction/hardlink cases are covered and rejected.
 
-v0.2.1 archive SHA-256 from the deterministic build: `71c68efa68403aad9293f4a16b7b4f29b20040b11b96db9f318563634bb9ed92` (CI build must match before publication; the published value is recorded in `README.md` after release).
+Published v0.2.1 archive SHA-256: `71c68efa68403aad9293f4a16b7b4f29b20040b11b96db9f318563634bb9ed92`. Published sidecar SHA-256: `e0a5d13a02624ba3fb49a69f5937581968696b575d8e4c9b166ae63738a9db48`. The CI-built asset digest matched the deterministic local build; the release has exactly the ZIP and its `.sha256` sidecar.
 
 ## Not implemented
 
