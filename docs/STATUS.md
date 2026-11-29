@@ -71,6 +71,7 @@ Current totals after all phases: `pnpm test` → **85 tests, 82 passed, 3 skippe
 - Extension enable/disable writes only `%APPDATA%\StremioX\state.json`; uninstall requires `--confirm` and keeps the package in `.trash`.
 - No real `%APPDATA%\StremioX\extensions` directory or `%APPDATA%\StremioX\state.json` was created by extension testing.
 - Restore is guarded by: backup verification, explicit `--confirm`, a running-process check repeated before every write, hash checks, a managed-target allowlist, and an automatic pre-restore safety backup. Non-Windows hosts refuse restore/patching instead of assuming Stremio is closed.
+- Backup allowlist entries are canonicalised with `realpath` before comparison with `realpath`-resolved targets, so Windows 8.3 short paths (`RUNNER~1`) and long paths do not produce false rejections. This was verified after GitHub Actions failed on the runner's short `TEMP` path.
 - The isolated CLI restore test used a temporary `APPDATA` and a temporary target file. It did not touch Stremio or real shortcuts.
 - The overlay proxy forwards only an allowlist of headers, strips credentials/cookies/forwarding headers, enforces request/response timeouts, and rejects a self-loop only when host **and** port match the listener (the legitimate `127.0.0.1:11470` → `127.0.0.2:11470` path remains available).
 - Overlay source URLs are HTTPS-only by default, redirects are not followed, and cached assets are byte/quota limited, hash-verified, and single-flight.

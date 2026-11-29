@@ -2,7 +2,7 @@ import { lstat } from "node:fs/promises";
 import path from "node:path";
 import { hashFile, isFile, readJsonFile } from "@stremiox/core";
 import { getBackupDirectory, getManifestPath, isValidBackupId } from "./paths.js";
-import { isSafeBackupTarget, type BackupTargetPolicy } from "./safety.js";
+import { canonicalPolicy, isSafeBackupTarget, type BackupTargetPolicy } from "./safety.js";
 import type {
   BackupManifest,
   BackupVerification,
@@ -95,9 +95,10 @@ export async function verifyBackup(
   }
 
   const backupDirectory = getBackupDirectory(id, env);
+  const canonical = await canonicalPolicy(policy);
   for (const record of manifest.files) {
     const target = path.win32.resolve(record.originalPath);
-    if (!isSafeBackupTarget(target, env, policy)) {
+    if (!isSafeBackupTarget(target, env, canonical)) {
       issues.push(`Unsafe original path in manifest: ${record.originalPath}`);
       files.push({
         originalPath: record.originalPath,

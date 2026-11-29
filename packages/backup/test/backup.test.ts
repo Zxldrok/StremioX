@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, mkdir, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
@@ -16,7 +16,9 @@ interface Fixture {
 }
 
 async function makeFixture(): Promise<Fixture> {
-  const root = await mkdtemp(path.join(os.tmpdir(), "stremiox-backup-test-"));
+  // Canonicalise the fixture root: Windows runners may expose TEMP as an 8.3
+  // short path while realpath() returns the long form.
+  const root = await realpath(await mkdtemp(path.join(os.tmpdir(), "stremiox-backup-test-")));
   const env: NodeJS.ProcessEnv = {
     ...process.env,
     APPDATA: path.join(root, "appdata"),

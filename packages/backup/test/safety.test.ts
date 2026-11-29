@@ -5,6 +5,7 @@ import {
   mkdir,
   mkdtemp,
   readFile,
+  realpath,
   readdir,
   rm,
   stat,
@@ -40,7 +41,8 @@ interface Fixture {
 }
 
 async function makeFixture(): Promise<Fixture> {
-  const root = await mkdtemp(path.join(os.tmpdir(), "stremiox-safety-test-"));
+  // Canonicalise the fixture root for the same 8.3 short-path reason as backup.test.ts.
+  const root = await realpath(await mkdtemp(path.join(os.tmpdir(), "stremiox-safety-test-")));
   const env: NodeJS.ProcessEnv = { ...process.env, APPDATA: path.join(root, "appdata") };
   const directory = path.join(root, "targets");
   await mkdir(directory, { recursive: true });
@@ -94,7 +96,7 @@ test("safe target resolution rejects symlinks and hardlinks", async (t) => {
       await resolveSafeBackupTarget(real, fixture.env, {
         allowedRoots: [fixture.directory],
       }),
-      path.resolve(real),
+      await realpath(real),
     );
 
     const hard = path.join(fixture.directory, "hard.bin");

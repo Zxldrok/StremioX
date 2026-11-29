@@ -98,6 +98,28 @@ export function isSafeBackupTarget(
   );
 }
 
+async function canonicalPath(value: string): Promise<string> {
+  // Windows can expose the same location as an 8.3 short path (RUNNER~1) or a
+  // long path (runneradmin). realpath() returns the long form, so allowlist
+  // entries must be canonicalised before the post-realpath comparison.
+  try {
+    return await realpath(value);
+  } catch {
+    return path.resolve(value);
+  }
+}
+
+export async function canonicalPolicy(policy: BackupTargetPolicy): Promise<BackupTargetPolicy> {
+  const [allowedRoots, allowedTargets] = await Promise.all([
+    Promise.all((policy.allowedRoots ?? []).map(canonicalPath)),
+    Promise.all((policy.allowedTargets ?? []).map(canonicalPath)),
+  ]);
+  return {
+    ...(allowedRoots.length > 0 ? { allowedRoots } : {}),
+    ...(allowedTargets.length > 0 ? { allowedTargets } : {}),
+  };
+}
+
 async function assertNoReparseAncestors(start: string): Promise<void> {
   let current = path.resolve(start);
   for (;;) {
@@ -143,7 +165,7 @@ export async function resolveSafeBackupTarget(
   if (info.nlink > 1) throw new Error(`Refusing hardlink backup target: ${target}`);
 
   const resolved = await realpath(absolute);
-  if (!isSafeBackupTarget(resolved, env, policy)) {
+  if (!isSafeBackupTarget(resolved, env, await canonicalPolicy(policy))) {
     throw new Error(`Resolved target is outside the allowlist: ${resolved}`);
   }
   return path.resolve(resolved);
