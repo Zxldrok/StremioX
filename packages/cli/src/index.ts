@@ -10,11 +10,17 @@ import {
 } from "@stremiox/backup";
 import {
   fail,
+  isFile,
   isWindowsProcessRunning,
+  ok,
   type OperationResult,
   type OperationStatus,
 } from "@stremiox/core";
-import { detectStremioInstallation, type DetectionResult } from "@stremiox/detector";
+import {
+  defaultShortcutPaths,
+  detectStremioInstallation,
+  type DetectionResult,
+} from "@stremiox/detector";
 import {
   addSource,
   browseCatalog,
@@ -93,6 +99,9 @@ Usage:
   stremiox backup restore <id> --confirm [--json]
   stremiox apply --strategy <managed-launcher|shortcut-arguments> --webui-url <url> [--shortcut <path>] --confirm [--json]
   stremiox remove --confirm [--json]
+  stremiox install [--confirm] [--strategy <managed-launcher|shortcut-arguments>] [--shortcut <path>] [--port <11470>] [--no-overlay] [--json]
+  stremiox uninstall [--confirm] [--json]
+  stremiox update [--check] [--json]
   stremiox status [--json]
   stremiox overlay start [--port <11470>] [--backend-port <11471>] [--source <url>] [--ui-build <id>] [--json]
   stremiox overlay status [--json]
@@ -130,6 +139,9 @@ Implemented commands:
   backup restore            Restore a verified backup after explicit confirmation
   apply                     Apply a reversible launcher/shortcut patch
   remove                    Remove the active patch and restore its original state
+  install                   One-step customization: detect, patch and start the overlay
+  uninstall                 Remove the active customization and stop the overlay
+  update --check            Check GitHub for a newer StremioX release
   status                    Show the active patch
   overlay start             Start the local UI overlay server
   overlay status            Show local overlay runtime state
@@ -152,7 +164,7 @@ Implemented commands:
   marketplace sources       List, record or remove offline source metadata; refresh is a no-op
 
 Planned commands (not implemented):
-  doctor, update
+  doctor, applied self-update (re-run install.ps1 to update)
 `;
 
 interface CreateBackupArgs {
@@ -172,6 +184,40 @@ interface ApplyArgs {
 interface RemoveArgs {
   confirmed: boolean;
   json: boolean;
+}
+
+interface InstallArgs {
+  confirmed: boolean;
+  json: boolean;
+  strategy?: StrategyId;
+  shortcutPath?: string;
+  port?: number;
+  noOverlay: boolean;
+}
+
+interface UpdateArgs {
+  check: boolean;
+  json: boolean;
+}
+
+interface InstallResult {
+  plan: PatchPlan;
+  overlay?: OverlayStateFile;
+  backupIds: string[];
+}
+
+interface UninstallResult {
+  removed: string[];
+  restored: string[];
+  backupIds: string[];
+  overlayStopped: boolean;
+}
+
+interface UpdateCheckResult {
+  currentVersion: string;
+  latestVersion: string;
+  updateAvailable: boolean;
+  checkOnly: boolean;
 }
 
 interface OverlayStartArgs {
@@ -327,6 +373,30 @@ function printRemoveResult(result: RemovePatchResult): void {
   process.stdout.write(`Removed: ${result.removed.join(", ") || "none"}\n`);
   process.stdout.write(`Restored: ${result.restored.join(", ") || "none"}\n`);
   process.stdout.write(`Backup IDs: ${result.backupIds.join(", ") || "none"}\n`);
+}
+
+function printInstallResult(result: InstallResult): void {
+  printPatchPlan(result.plan);
+  process.stdout.write(`Backup IDs: ${result.backupIds.join(", ") || "none"}\n`);
+  if (result.overlay) {
+    process.stdout.write(`Overlay: http://127.0.0.1:${result.overlay.port}/\n`);
+  } else {
+    process.stdout.write("Overlay: not started\n");
+  }
+}
+
+function printUninstallResult(result: UninstallResult): void {
+  printRemoveResult(result);
+  process.stdout.write(`Overlay stopped: ${result.overlayStopped ? "yes" : "no"}\n`);
+}
+
+function printUpdateResult(result: UpdateCheckResult): void {
+  process.stdout.write(`Current: ${result.currentVersion}\n`);
+  process.stdout.write(`Latest: ${result.latestVersion}\n`);
+  process.stdout.write(`Update available: ${result.updateAvailable ? "yes" : "no"}\n`);
+  if (result.updateAvailable) {
+    process.stdout.write("Apply it by re-running the one-command installer.\n");
+  }
 }
 
 function printStatus(plan: PatchPlan | undefined, asJson: boolean): void {
@@ -578,6 +648,48 @@ function parseRemoveArgs(args: readonly string[]): RemoveArgs {
   return result;
 }
 
+function parseInstallArgs(args: readonly string[]): InstallArgs {
+  const result: InstallArgs = { confirmed: false, json: false, noOverlay: false };
+  for (let index = 0; index < args.length; index += 1) {
+    const arg = args[index];
+    if (arg === "--confirm") {
+      result.confirmed = true;
+    } else if (arg === "--json") {
+      result.json = true;
+    } else if (arg === "--no-overlay") {
+      result.noOverlay = true;
+    } else if (arg === "--strategy") {
+      const value = args[index + 1];
+      if (value !== "managed-launcher" && value !== "shortcut-arguments") {
+        throw new Error(`Unknown strategy: ${value ?? ""}`);
+      }
+      result.strategy = value;
+      index += 1;
+    } else if (arg === "--shortcut") {
+      const value = args[index + 1];
+      if (!value) throw new Error("--shortcut requires a value");
+      result.shortcutPath = value;
+      index += 1;
+    } else if (arg === "--port") {
+      result.port = parsePortValue(args[index + 1], "--port");
+      index += 1;
+    } else {
+      throw new Error(`Unknown install option: ${arg}`);
+    }
+  }
+  return result;
+}
+
+function parseUpdateArgs(args: readonly string[]): UpdateArgs {
+  const result: UpdateArgs = { check: false, json: false };
+  for (const arg of args) {
+    if (arg === "--check") result.check = true;
+    else if (arg === "--json") result.json = true;
+    else throw new Error(`Unknown update option: ${arg}`);
+  }
+  return result;
+}
+
 function parsePortValue(value: string | undefined, name: string): number {
   if (!value) throw new Error(`${name} requires a value`);
   const parsed = Number(value);
@@ -807,6 +919,152 @@ async function handleRemove(rest: readonly string[]): Promise<number> {
   const parsed = parseRemoveArgs(rest);
   const result = await removePatch({ confirmed: parsed.confirmed });
   return emitOperation(result, parsed.json, printRemoveResult);
+}
+
+async function handleInstall(rest: readonly string[]): Promise<number> {
+  const parsed = parseInstallArgs(rest);
+  if (!parsed.confirmed) {
+    return emitOperation(
+      fail("cancelled", "StremioX install requires --confirm"),
+      parsed.json,
+    );
+  }
+
+  const detection = await detectStremioInstallation();
+  if (detection.status !== "found" || !detection.installation) {
+    return emitOperation(
+      fail("incompatible", detection.message),
+      parsed.json,
+    );
+  }
+
+  let strategy = parsed.strategy;
+  let shortcutPath = parsed.shortcutPath;
+  if (!strategy) {
+    if (!shortcutPath) {
+      for (const candidate of defaultShortcutPaths(process.env)) {
+        if (await isFile(candidate)) {
+          shortcutPath = candidate;
+          break;
+        }
+      }
+    }
+    strategy = shortcutPath ? "shortcut-arguments" : "managed-launcher";
+  }
+
+  const port = parsed.port ?? DEFAULT_OVERLAY_PORT;
+  const applied = await applyPatch({
+    strategyId: strategy,
+    installation: detection.installation,
+    webuiUrl: `http://127.0.0.1:${port}/`,
+    confirmed: true,
+    ...(shortcutPath ? { shortcutPath } : {}),
+  });
+  if (applied.status !== "ok" || !applied.data) {
+    return emitOperation(applied, parsed.json, printApplyResult);
+  }
+
+  let overlay: OverlayStateFile | undefined;
+  if (!parsed.noOverlay) {
+    const entryPath = fileURLToPath(import.meta.url);
+    const started = await startOverlayDaemon({
+      env: process.env,
+      entryPath,
+      entryIsTs: entryPath.endsWith(".ts"),
+      port,
+      backendPort: null,
+      sourceUrl: DEFAULT_SOURCE_URL,
+      uiBuild: DEFAULT_UI_BUILD,
+    });
+    if (started.status !== "ok" || !started.data) {
+      await removePatch({ confirmed: true });
+      return emitOperation(
+        fail("error", `Overlay failed: ${started.message}. The patch was rolled back.`),
+        parsed.json,
+      );
+    }
+    overlay = started.data;
+  }
+
+  return emitOperation(
+    ok(
+      { plan: applied.data.plan, backupIds: applied.data.backupIds, ...(overlay ? { overlay } : {}) },
+      "StremioX installed",
+    ),
+    parsed.json,
+    printInstallResult,
+  );
+}
+
+async function handleUninstall(rest: readonly string[]): Promise<number> {
+  const parsed = parseRemoveArgs(rest);
+  const removed = await removePatch({ confirmed: parsed.confirmed });
+  if (removed.status !== "ok" || !removed.data) {
+    return emitOperation(removed, parsed.json, printRemoveResult);
+  }
+  const stopped = await stopOverlayDaemon();
+  return emitOperation(
+    ok(
+      { ...removed.data, overlayStopped: stopped.status === "ok" },
+      "StremioX customization removed",
+    ),
+    parsed.json,
+    printUninstallResult,
+  );
+}
+
+function compareVersions(left: string, right: string): number {
+  const parts = (value: string): number[] =>
+    value
+      .replace(/^v/, "")
+      .split(".")
+      .map((part) => Number(part.replace(/[^0-9].*$/, "")) || 0);
+  const a = parts(left);
+  const b = parts(right);
+  for (let index = 0; index < Math.max(a.length, b.length); index += 1) {
+    const difference = (a[index] ?? 0) - (b[index] ?? 0);
+    if (difference !== 0) return difference;
+  }
+  return 0;
+}
+
+async function handleUpdate(rest: readonly string[]): Promise<number> {
+  const parsed = parseUpdateArgs(rest);
+  const url =
+    process.env.STREMIOX_VERSION_URL ??
+    "https://api.github.com/repos/Zxldrok/StremioX/releases/latest";
+  try {
+    const response = await fetch(url, {
+      headers: { "User-Agent": "stremiox-cli" },
+    });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const payload = (await response.json()) as { tag_name?: unknown; name?: unknown };
+    const raw =
+      typeof payload.tag_name === "string"
+        ? payload.tag_name
+        : typeof payload.name === "string"
+          ? payload.name
+          : "";
+    const latestVersion = raw.replace(/^v/, "").trim();
+    if (!latestVersion) throw new Error("Release response did not contain a version");
+
+    const result: UpdateCheckResult = {
+      currentVersion: CLI_VERSION,
+      latestVersion,
+      updateAvailable: compareVersions(latestVersion, CLI_VERSION) > 0,
+      checkOnly: parsed.check,
+    };
+    return emitOperation(
+      ok(result, "Update check complete"),
+      parsed.json,
+      printUpdateResult,
+    );
+  } catch (error) {
+    return emitOperation(
+      fail("error", `Update check failed: ${error instanceof Error ? error.message : String(error)}`),
+      parsed.json,
+    );
+  }
 }
 
 async function handleStatus(rest: readonly string[]): Promise<number> {
@@ -1187,6 +1445,9 @@ async function run(argv: readonly string[]): Promise<number> {
   if (command === "backup") return handleBackup(rest);
   if (command === "apply") return handleApply(rest);
   if (command === "remove") return handleRemove(rest);
+  if (command === "install") return handleInstall(rest);
+  if (command === "uninstall") return handleUninstall(rest);
+  if (command === "update") return handleUpdate(rest);
   if (command === "status") return handleStatus(rest);
   if (command === "overlay") return handleOverlay(rest);
   if (command === "themes" || command === "theme") return handleThemes(rest);

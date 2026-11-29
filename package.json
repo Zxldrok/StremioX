@@ -17,7 +17,9 @@
     "cli": "pnpm --filter @stremiox/cli exec tsx src/index.ts",
     "validate:webui": "node tools/validate-webui.mjs",
     "prevalidate:overlay": "pnpm build",
-    "validate:overlay": "node tools/validate-overlay.mjs"
+    "validate:overlay": "node tools/validate-overlay.mjs",
+    "prerelease:pack": "pnpm build",
+    "release:pack": "node tools/build-release.mjs"
   },
   "devDependencies": {
     "@types/node": "^24.10.1",

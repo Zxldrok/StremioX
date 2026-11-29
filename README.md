@@ -2,7 +2,15 @@
 
 Customization toolkit for the **official Stremio Desktop application on Windows**.
 
-> Phases 3–11 are complete: foundations, detection, backup/restore, `--webui-url` runtime validation, reversible launcher/shortcut patch strategies, a local UI overlay with asset cache and loopback proxy, version-aware CSS themes, sandboxed local extensions, and a local/offline marketplace. Only the marketplace's per-package `update` is implemented; `doctor` and global `update --check` are **not implemented**. Only commands explicitly marked implemented below are safe to use.
+> Phases 3–12a are complete: foundations, detection, backup/restore, `--webui-url` runtime validation, reversible launcher/shortcut patch strategies, a local UI overlay with asset cache and loopback proxy, version-aware CSS themes, sandboxed local extensions, a local/offline marketplace, and a one-command installer with a global `stremiox` command. The marketplace is still local/offline only; `doctor` and applied self-update are **not implemented**. Only commands explicitly marked implemented below are safe to use.
+
+## Install in one command (Windows)
+
+```powershell
+iwr -useb https://raw.githubusercontent.com/Zxldrok/StremioX/main/install.ps1 | iex
+```
+
+The installer detects Stremio, downloads a verified release, installs a portable Node.js runtime if needed, creates the global `stremiox` command and verifies it. Details and isolated test overrides are in `docs/PHASE12_INSTALLER.md`.
 
 ## Goals
 
@@ -22,7 +30,7 @@ Customization toolkit for the **official Stremio Desktop application on Windows*
 - The proxy reaches that server through the loopback alias `127.0.0.2` and verifies it before forwarding traffic.
 - No Stremio ASAR entrypoint was found in the installed application.
 
-See `docs/PHASE1_ANALYSIS.md` for evidence, `docs/PHASE2_ARCHITECTURE.md` for the proposed module layout, `docs/PHASE8_LOCAL_UI_OVERLAY.md` for overlay design and validation evidence, `docs/PHASE9_THEMES.md` for themes, `docs/PHASE10_EXTENSIONS.md` for the sandboxed extension system, and `docs/PHASE11_MARKETPLACE.md` for the local marketplace. `docs/STATUS.md` records the currently verified commands and evidence.
+See `docs/PHASE1_ANALYSIS.md` for evidence, `docs/PHASE2_ARCHITECTURE.md` for the proposed module layout, `docs/PHASE8_LOCAL_UI_OVERLAY.md` for overlay design and validation evidence, `docs/PHASE9_THEMES.md` for themes, `docs/PHASE10_EXTENSIONS.md` for the sandboxed extension system, `docs/PHASE11_MARKETPLACE.md` for the local marketplace, and `docs/PHASE12_INSTALLER.md` for distribution. `docs/STATUS.md` records the currently verified commands and evidence.
 
 ## Requirements
 
@@ -64,15 +72,27 @@ pnpm cli -- --help
 | `doctor` | Planned |
 | `backup create\|list\|verify\|restore` | Implemented |
 | `apply` / `remove` | Implemented (launcher/shortcut arguments only) |
+| `install` / `uninstall` | Implemented (one-step customization and removal) |
+| `update --check` | Implemented (release check only; re-run the installer to apply) |
 | `status` | Implemented |
 | `overlay start` / `overlay status` / `overlay stop` | Implemented |
 | `overlay serve` | Internal (foreground server used by `start`) |
 | `themes list\|install\|enable\|disable\|uninstall` | Implemented (CSS themes only) |
 | `extensions list\|install\|enable\|disable\|uninstall` | Implemented (local sandboxed extensions) |
 | `marketplace browse\|show\|install\|update\|remove\|sources` | Implemented (local/offline catalog only; alias `market`) |
-| `update --check` (global) | Planned |
 
 Do not rely on any command marked **Planned**.
+
+After installation, these work from any PowerShell terminal:
+
+```powershell
+stremiox install --confirm          # detect, patch and start the overlay
+stremiox status --json
+stremiox uninstall --confirm        # restore the patch and stop the overlay
+stremiox update --check --json
+```
+
+`stremiox uninstall` removes the customization. Use `install.ps1 -Uninstall` to remove StremioX itself; add `-Purge` to delete StremioX state as well.
 
 ## Themes
 
@@ -139,7 +159,8 @@ StremioX must create and verify a backup before any mutation. The detector reads
 9. Themes — implemented.
 10. Sandboxed local extensions — implemented.
 11. Local/offline marketplace — implemented.
-12. Documentation, `doctor`, global update checks, and release.
+12. One-command installer, global command, top-level install/uninstall/update check — implemented.
+13. `doctor`, applied self-update, signed remote marketplace, in-overlay management panel — planned.
 
 ## License
 

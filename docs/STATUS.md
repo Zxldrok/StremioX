@@ -46,14 +46,19 @@ Last updated: 2026-11-29
 | Hardened theme/extension packages | Safe install paths, degraded composition, CSS network-URL sanitization, integrity helpers, opaque-origin + nonce + `MessagePort` sandbox; 9 theme and 12 extension tests pass |
 | Local marketplace (`@stremiox/marketplace`) | 15 tests (14 pass, 1 Windows symlink skip); isolated CLI smoke verified browse/show/sources/install/update `--check`/applied update/remove |
 | MIT license and Windows CI | `LICENSE` added; `.github/workflows/ci.yml` runs install/build/typecheck/test on `windows-latest` |
+| Release packaging | `pnpm release:pack` produced a 325-entry ZIP with SHA-256 sidecar; extracted entrypoint returned `0.1.0` |
+| One-command installer and global shim | `install.ps1` verified with an isolated release ZIP and `APPDATA`/`LOCALAPPDATA`; SHA-256 verified, shim created, `stremiox --version` returned `0.1.0` |
+| Installer uninstall | `install.ps1 -Uninstall` removed the isolated shim and install directory, keeping StremioX state by default |
+| CLI `install` / `uninstall` / `update --check` | `install --strategy managed-launcher --no-overlay --confirm` and `uninstall --confirm` verified with isolated state; `update --check --json` verified with an injected release endpoint; 3 new CLI unit tests pass |
 
-Current totals after all phases: `pnpm test` → **85 tests, 82 passed, 3 skipped** (core 5, detector 9, themes 9, extensions 12, backup 14, marketplace 15, overlay 13, patcher 8). All three skips are Windows `EPERM` on file-symlink creation in tests; junction/hardlink cases are covered and rejected.
+Current totals after all phases: `pnpm test` → **88 tests, 85 passed, 3 skipped** (core 5, detector 9, themes 9, extensions 12, backup 14, marketplace 15, overlay 13, patcher 8, cli 3). All three skips are Windows `EPERM` on file-symlink creation in tests; junction/hardlink cases are covered and rejected.
 
 ## Not implemented
 
 - `doctor`
-- Global `update --check`
+- Applied self-update (re-run `install.ps1` instead)
 - Signed remote marketplace catalogs, remote fetching, or trust verification (`trust` is metadata only)
+- In-overlay management panel
 - Any mutation of Stremio installation files
 
 ## Safety status
@@ -126,6 +131,12 @@ node --import tsx packages\cli\src\index.ts marketplace install violet-accent --
 node --import tsx packages\cli\src\index.ts marketplace update violet-accent --check --json
 node --import tsx packages\cli\src\index.ts marketplace update violet-accent --confirm --json
 node --import tsx packages\cli\src\index.ts marketplace remove violet-accent --confirm --json
+pnpm release:pack
+powershell -NoProfile -ExecutionPolicy Bypass -File install.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File install.ps1 -Uninstall
+node --import tsx packages\cli\src\index.ts install --strategy managed-launcher --no-overlay --confirm --json
+node --import tsx packages\cli\src\index.ts uninstall --confirm --json
+node --import tsx packages\cli\src\index.ts update --check --json
 ```
 
 All CLI smoke commands used a temporary `APPDATA` / `LOCALAPPDATA` / `USERPROFILE` / `TEMP` / `TMP`. `tools/smoke-marketplace.mjs` creates the local fixture inside that isolated root before the marketplace commands run.
