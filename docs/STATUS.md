@@ -67,10 +67,11 @@ Last updated: 2026-11-29
 | Phase 15 documentation | `docs/PHASE15_PRODUCT_POLISH.md` and `docs/MARKETPLACE_PUBLISHERS.md` record doctor, deterministic release, panel polish, site, signed curation and publisher rules |
 | Published release and site | `CI` run `46220073588`, Pages run `46220280492` and Release run `46220346107` succeeded; `https://zxldrok.github.io/StremioX/` returned HTTP 200 with no console errors, and the public one-liner installed `0.2.1` in an isolated `APPDATA`/`LOCALAPPDATA`/bin/install root with user `PATH` unchanged |
 | Static PowerShell completion | `stremiox completion powershell` (alias `pwsh`) prints an offline `Register-ArgumentCompleter` script for commands, subcommands, flags and literal values; six static/CLI tests plus a Windows `TabExpansion2` regression test pass, and manual QA confirmed real suggestions |
+| Published v0.2.2 | Tag `v0.2.2` on `85d4665`; CI runs `46259909098` and `46260405861` and Release run `46260632385` succeeded; the release has exactly the ZIP and sidecar, API and downloaded digests match the deterministic local build, notes are in English, and the public one-liner installed `0.2.2` in isolation with user `PATH` unchanged |
 
 Current totals after all phases: `pnpm test` → **113 tests, 110 passed, 3 skipped** (core 5, detector 9, themes 9, extensions 12, backup 12 pass + 2 skip, marketplace 22 pass + 1 skip, overlay 15, patcher 8, doctor 5, cli 13). All three skips are Windows `EPERM` on file-symlink creation in tests; junction/hardlink cases are covered and rejected.
 
-Version `0.2.2` is the completion release being published from this commit; publication evidence is recorded below once the release workflow completes. The `v0.2.1` checksums below remain the evidence for the previous release.
+Version `0.2.2` is published at https://github.com/Zxldrok/StremioX/releases/tag/v0.2.2. Its archive SHA-256 is `e04e568fd566c2242101a225c83602e6557916096fa3283cb220a6a5154b4f5f` and its sidecar SHA-256 is `5b4d656ee15f0d18b64afbdd1401f1b485accf5761fbfbbe0d9b70ceef944506`; the GitHub API digests and the digests of freshly downloaded assets both match the deterministic local build. The `v0.2.1` checksums below remain the evidence for the previous release.
 
 Published v0.2.1 archive SHA-256: `71c68efa68403aad9293f4a16b7b4f29b20040b11b96db9f318563634bb9ed92`. Published sidecar SHA-256: `e0a5d13a02624ba3fb49a69f5937581968696b575d8e4c9b166ae63738a9db48`. The CI-built asset digest matched the deterministic local build; the release has exactly the ZIP and its `.sha256` sidecar.
 
@@ -113,6 +114,7 @@ Published v0.2.1 archive SHA-256: `71c68efa68403aad9293f4a16b7b4f29b20040b11b96d
 - Release archives are deterministic and include `MANIFEST.json`; signed marketplace bytes are excluded from text normalization, and validation checks exact coverage, sizes and digests before publication.
 - Phase 15 tests used temporary `APPDATA`, `LOCALAPPDATA`, install, bin and temp directories. A briefly misordered test-helper argument wrote a diagnostic catalog into the real `%APPDATA%\StremioX\marketplace`; the directory was inspected, removed, and the helper fixed before re-running tests. Subsequent runs confirmed it remains absent; no Stremio file, shortcut, account, library or credential was touched.
 - The generated PowerShell completer is static and offline: it never invokes `stremiox`, opens a socket, reads StremioX state, writes `$PROFILE` or emits URLs, tokens, credentials or key material. Users opt in explicitly by saving and dot-sourcing the script; the CLI never writes it automatically. Phase 16 parser and `TabExpansion2` tests used temporary files and did not modify a real profile.
+- The published `v0.2.2` one-liner was verified with isolated `APPDATA`, `LOCALAPPDATA`, install, bin and temp directories: release `v0.2.2`, checksum verified, shim created, CLI reported `0.2.2`, `completion powershell` was available, and user/process `PATH` and real StremioX local data were unchanged after uninstall.
 
 ## Commands used for verification
 
