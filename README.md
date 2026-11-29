@@ -1,16 +1,24 @@
-
+# StremioX
 
 <div align="center">
 
 ![StremioX — a reversible customization layer for Stremio Desktop (dark)](docs/assets/stremiox-banner.png#gh-dark-mode-only)
 ![StremioX — a reversible customization layer for Stremio Desktop (light)](docs/assets/stremiox-banner-light.png#gh-light-mode-only)
 
-![CI](https://github.com/Zxldrok/StremioX/actions/workflows/ci.yml/badge.svg)
-![Version](https://img.shields.io/github/v/release/Zxldrok/StremioX?label=version&color=blue)
-![Platform](https://img.shields.io/badge/platform-Windows-0078D6.svg)
-![License](https://img.shields.io/badge/license-MIT-green.svg)
+[![CI](https://github.com/Zxldrok/StremioX/actions/workflows/ci.yml/badge.svg)](https://github.com/Zxldrok/StremioX/actions/workflows/ci.yml)
+[![Version](https://img.shields.io/github/v/release/Zxldrok/StremioX?label=version&color=blue)](https://github.com/Zxldrok/StremioX/releases/latest)
+[![Platform](https://img.shields.io/badge/platform-Windows-0078D6.svg)](docs/STATUS.md)
+[![License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
 </div>
+
+<p align="center">
+  <a href="#install">Install</a> ·
+  <a href="#quick-start">Quick start</a> ·
+  <a href="#features">Features</a> ·
+  <a href="#safety-model">Safety</a> ·
+  <a href="#documentation">Docs</a>
+</p>
 
 **A reversible customization layer for the official Stremio Desktop app on Windows.**
 
