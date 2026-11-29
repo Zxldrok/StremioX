@@ -6,10 +6,10 @@
   "version": "1.0.0",
   "author": "StremioX Community",
   "authorUrl": "https://github.com/Zxldrok",
-  "repository": "https://github.com/Zxldrok/StremioX-Community-Addons",
+  "repository": "https://github.com/Zxldrok/StremioX/tree/main/community-addons/no-spoiler-cards",
   "description": "Floute les résumés des cartes jusqu’au survol ou au focus clavier, tout en gardant le texte accessible.",
   "publisher": "StremioX Community",
-  "homepage": "https://github.com/Zxldrok/StremioX-Community-Addons",
+  "homepage": "https://github.com/Zxldrok/StremioX/tree/main/community-addons/no-spoiler-cards",
   "license": "MIT",
   "category": "privacy",
   "features": [

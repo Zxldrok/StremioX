@@ -1,11 +1,11 @@
 # Compact Library
 
-Status: unpublished, creator-ready project. It is **not** in the signed catalog.
+Status: available by default in the signed StremioX community catalog. It is not auto-installed or auto-enabled.
 
 - Kind: theme
 - Category: layout
 - Permissions: none
-- Target repository: https://github.com/Zxldrok/StremioX-Community-Addons
+- Catalog source: https://github.com/Zxldrok/StremioX/tree/main/community-addons/compact-library
 
 ## What it does
 
@@ -17,10 +17,10 @@ Densifie les cartes du Marketplace pour afficher plus de créations sans changer
 - No network access, no storage access, no Stremio account, library or credential data.
 - Every hashed file is listed in `stremiox.json`; edit any hashed file only after regenerating its SHA-256 entries.
 
-## Validate after the target repository has a `v1.0.0` tag
+## Validate the pinned package
 
 ```powershell
-pnpm cli marketplace publish validate .\community-addons\compact-library --raw-base https://raw.githubusercontent.com/Zxldrok/StremioX-Community-Addons/v1.0.0/compact-library
+pnpm cli marketplace publish validate .\community-addons\compact-library --raw-base https://raw.githubusercontent.com/Zxldrok/StremioX/main/community-addons/compact-library
 ```
 
-Nothing is published automatically: a maintainer must validate the submission and sign the catalog.
+A maintainer re-signs the catalog after any hashed file changes.

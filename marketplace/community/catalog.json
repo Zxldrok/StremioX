@@ -4,8 +4,297 @@
   "catalog": {
     "version": 1,
     "name": "StremioX Community Catalog",
-    "updatedAt": "2026-11-29T00:00:00.000Z",
+    "updatedAt": "2026-11-29T14:55:39.809Z",
     "entries": [
+      {
+        "kind": "extension",
+        "id": "local-clock-badge",
+        "name": "Local Clock Badge",
+        "version": "1.0.0",
+        "author": "StremioX Community",
+        "authorUrl": "https://github.com/Zxldrok",
+        "description": "Affiche l’heure locale HH:mm dans le badge StremioX, sans réseau ni lecture de données utilisateur.",
+        "publisher": "StremioX Community",
+        "license": "MIT",
+        "homepage": "https://github.com/Zxldrok/StremioX/tree/main/community-addons/local-clock-badge",
+        "repository": "https://github.com/Zxldrok/StremioX/tree/main/community-addons/local-clock-badge",
+        "category": "utility",
+        "creationType": "widget",
+        "features": [
+          "Horloge locale",
+          "Mise à jour toutes les 30 secondes",
+          "Permission badge uniquement"
+        ],
+        "permissions": [
+          "badge"
+        ],
+        "changelog": "Initial release.",
+        "publishedAt": "2026-11-29T00:00:00.000Z",
+        "size": 2014,
+        "trust": "community",
+        "screenshots": [
+          "screenshots/preview.svg"
+        ],
+        "integrity": {
+          "main.js": "13835d0bbe59034182613ef537d41df05f6675cff37217271575601b6aefe88e",
+          "manifest.json": "dc88911fdc9d6683f843bf6e944c8af51e9fd458fba9899fa3d2cc2f6d65c1db",
+          "screenshots/preview.svg": "037ccc90f0306c008ece219a9d351639341e11c533428faf40380d3c0e0a6425"
+        },
+        "compatibility": {
+          "stremioShellRange": ">=4.4.0 <=4.5.0",
+          "stremioUiBuild": null,
+          "serverHash": null
+        },
+        "dependencies": [],
+        "source": "packages/extension/local-clock-badge@1.0.0",
+        "localDirectory": null,
+        "files": {
+          "main.js": "https://raw.githubusercontent.com/Zxldrok/StremioX/main/community-addons/local-clock-badge/main.js",
+          "manifest.json": "https://raw.githubusercontent.com/Zxldrok/StremioX/main/community-addons/local-clock-badge/manifest.json",
+          "screenshots/preview.svg": "https://raw.githubusercontent.com/Zxldrok/StremioX/main/community-addons/local-clock-badge/screenshots/preview.svg"
+        },
+        "featured": true
+      },
+      {
+        "kind": "extension",
+        "id": "offline-notice",
+        "name": "Offline Notice",
+        "version": "1.0.0",
+        "author": "StremioX Community",
+        "authorUrl": "https://github.com/Zxldrok",
+        "description": "Prévient une seule fois lorsque le navigateur est hors ligne et rappelle que le catalogue local reste disponible.",
+        "publisher": "StremioX Community",
+        "license": "MIT",
+        "homepage": "https://github.com/Zxldrok/StremioX/tree/main/community-addons/offline-notice",
+        "repository": "https://github.com/Zxldrok/StremioX/tree/main/community-addons/offline-notice",
+        "category": "utility",
+        "creationType": "widget",
+        "features": [
+          "Détection locale best-effort",
+          "Notice unique",
+          "Aucune requête réseau"
+        ],
+        "permissions": [
+          "notice"
+        ],
+        "changelog": "Initial release.",
+        "publishedAt": "2026-11-29T00:00:00.000Z",
+        "size": 1882,
+        "trust": "community",
+        "screenshots": [
+          "screenshots/preview.svg"
+        ],
+        "integrity": {
+          "main.js": "986f905244642920e6d4918f652f5c1c343ae956533ec96da263a585bdd3a302",
+          "manifest.json": "e7637bb613bd30b434b6c54e15394aae560479d5c74a8b93a60ba2c6da5688d9",
+          "screenshots/preview.svg": "a178844f7d9eeba68fa58d52cc4b5f5d03c5b8dee8f6a0230d30ace8d968b4e7"
+        },
+        "compatibility": {
+          "stremioShellRange": ">=4.4.0 <=4.5.0",
+          "stremioUiBuild": null,
+          "serverHash": null
+        },
+        "dependencies": [],
+        "source": "packages/extension/offline-notice@1.0.0",
+        "localDirectory": null,
+        "files": {
+          "main.js": "https://raw.githubusercontent.com/Zxldrok/StremioX/main/community-addons/offline-notice/main.js",
+          "manifest.json": "https://raw.githubusercontent.com/Zxldrok/StremioX/main/community-addons/offline-notice/manifest.json",
+          "screenshots/preview.svg": "https://raw.githubusercontent.com/Zxldrok/StremioX/main/community-addons/offline-notice/screenshots/preview.svg"
+        }
+      },
+      {
+        "kind": "extension",
+        "id": "reduce-motion-low-power",
+        "name": "Reduce Motion / Low Power",
+        "version": "1.0.0",
+        "author": "StremioX Community",
+        "authorUrl": "https://github.com/Zxldrok",
+        "description": "Réduit animations, flous et effets coûteux pour les machines modestes et les préférences de mouvement.",
+        "publisher": "StremioX Community",
+        "license": "MIT",
+        "homepage": "https://github.com/Zxldrok/StremioX/tree/main/community-addons/reduce-motion-low-power",
+        "repository": "https://github.com/Zxldrok/StremioX/tree/main/community-addons/reduce-motion-low-power",
+        "category": "performance",
+        "creationType": "widget",
+        "features": [
+          "Animations neutralisées",
+          "Flou du panneau désactivé",
+          "Aucune permission réseau"
+        ],
+        "permissions": [
+          "style-css"
+        ],
+        "changelog": "Initial release.",
+        "publishedAt": "2026-11-29T00:00:00.000Z",
+        "size": 2408,
+        "trust": "community",
+        "screenshots": [
+          "screenshots/preview.svg"
+        ],
+        "integrity": {
+          "main.js": "a7cac8f1c458ac37b3e8873f4a6fbd2b121fc8123b9ebb9d6d069758fa08f22f",
+          "manifest.json": "b15604c4261dfe9d43a940189d2107a00d3361b4ab7ef27abba2fbec3936fca0",
+          "screenshots/preview.svg": "15ee3c8d7b42936279adb1d03ddc9e0a7fe6f1af4f47e2d7a667f0b30c8e0135",
+          "theme.css": "4a09645744def9d0b7c6117c6c314af47ea9c2fe83fb368d7ad463d9c4537401"
+        },
+        "compatibility": {
+          "stremioShellRange": ">=4.4.0 <=4.5.0",
+          "stremioUiBuild": null,
+          "serverHash": null
+        },
+        "dependencies": [],
+        "source": "packages/extension/reduce-motion-low-power@1.0.0",
+        "localDirectory": null,
+        "files": {
+          "main.js": "https://raw.githubusercontent.com/Zxldrok/StremioX/main/community-addons/reduce-motion-low-power/main.js",
+          "manifest.json": "https://raw.githubusercontent.com/Zxldrok/StremioX/main/community-addons/reduce-motion-low-power/manifest.json",
+          "screenshots/preview.svg": "https://raw.githubusercontent.com/Zxldrok/StremioX/main/community-addons/reduce-motion-low-power/screenshots/preview.svg",
+          "theme.css": "https://raw.githubusercontent.com/Zxldrok/StremioX/main/community-addons/reduce-motion-low-power/theme.css"
+        },
+        "featured": true
+      },
+      {
+        "kind": "extension",
+        "id": "shortcut-hint",
+        "name": "Shortcut Hint",
+        "version": "1.0.0",
+        "author": "StremioX Community",
+        "authorUrl": "https://github.com/Zxldrok",
+        "description": "Rappelle brièvement que Ctrl+Shift+S ouvre le panneau StremioX, sans modifier la WebUI officielle.",
+        "publisher": "StremioX Community",
+        "license": "MIT",
+        "homepage": "https://github.com/Zxldrok/StremioX/tree/main/community-addons/shortcut-hint",
+        "repository": "https://github.com/Zxldrok/StremioX/tree/main/community-addons/shortcut-hint",
+        "category": "utility",
+        "creationType": "widget",
+        "features": [
+          "Onboarding discret",
+          "Notice de 5 secondes",
+          "Permission notice uniquement"
+        ],
+        "permissions": [
+          "notice"
+        ],
+        "changelog": "Initial release.",
+        "publishedAt": "2026-11-29T00:00:00.000Z",
+        "size": 1802,
+        "trust": "community",
+        "screenshots": [
+          "screenshots/preview.svg"
+        ],
+        "integrity": {
+          "main.js": "c210eafc31e847026cede9e4a5a100c4f3877a09064446719a360276c14739c6",
+          "manifest.json": "05d7e7c37c5bfcaefe7ef8b0f421499fddd027508d5ac15329664650cf11f6bb",
+          "screenshots/preview.svg": "c7f414519b03610641f0183cebad7d21cec61262d0ae1858d48791d5fb593b34"
+        },
+        "compatibility": {
+          "stremioShellRange": ">=4.4.0 <=4.5.0",
+          "stremioUiBuild": null,
+          "serverHash": null
+        },
+        "dependencies": [],
+        "source": "packages/extension/shortcut-hint@1.0.0",
+        "localDirectory": null,
+        "files": {
+          "main.js": "https://raw.githubusercontent.com/Zxldrok/StremioX/main/community-addons/shortcut-hint/main.js",
+          "manifest.json": "https://raw.githubusercontent.com/Zxldrok/StremioX/main/community-addons/shortcut-hint/manifest.json",
+          "screenshots/preview.svg": "https://raw.githubusercontent.com/Zxldrok/StremioX/main/community-addons/shortcut-hint/screenshots/preview.svg"
+        }
+      },
+      {
+        "kind": "extension",
+        "id": "version-badge",
+        "name": "Version Badge",
+        "version": "1.0.0",
+        "author": "StremioX Community",
+        "authorUrl": "https://github.com/Zxldrok",
+        "description": "Affiche la version StremioX installée dans le badge, utile pour le support et les rapports de bug.",
+        "publisher": "StremioX Community",
+        "license": "MIT",
+        "homepage": "https://github.com/Zxldrok/StremioX/tree/main/community-addons/version-badge",
+        "repository": "https://github.com/Zxldrok/StremioX/tree/main/community-addons/version-badge",
+        "category": "utility",
+        "creationType": "widget",
+        "features": [
+          "Version lisible en permanence",
+          "Basée sur getInfo()",
+          "Aucune donnée externe"
+        ],
+        "permissions": [
+          "badge"
+        ],
+        "changelog": "Initial release.",
+        "publishedAt": "2026-11-29T00:00:00.000Z",
+        "size": 1813,
+        "trust": "community",
+        "screenshots": [
+          "screenshots/preview.svg"
+        ],
+        "integrity": {
+          "main.js": "97abbba2d88e9a82e659c00237c902cad7b4bfa6dbed9141cc8f558434ee7b2b",
+          "manifest.json": "88c13e701b74c4726e16cff6cb6aa2cabee4908e7814cea50175709d10320ff9",
+          "screenshots/preview.svg": "9d1c8e8c58cf431bdc582432a1c5eca6f03226ca258651dfb859c3938e31c61b"
+        },
+        "compatibility": {
+          "stremioShellRange": ">=4.4.0 <=4.5.0",
+          "stremioUiBuild": null,
+          "serverHash": null
+        },
+        "dependencies": [],
+        "source": "packages/extension/version-badge@1.0.0",
+        "localDirectory": null,
+        "files": {
+          "main.js": "https://raw.githubusercontent.com/Zxldrok/StremioX/main/community-addons/version-badge/main.js",
+          "manifest.json": "https://raw.githubusercontent.com/Zxldrok/StremioX/main/community-addons/version-badge/manifest.json",
+          "screenshots/preview.svg": "https://raw.githubusercontent.com/Zxldrok/StremioX/main/community-addons/version-badge/screenshots/preview.svg"
+        }
+      },
+      {
+        "kind": "theme",
+        "id": "a11y-contrast-focus",
+        "name": "Accessibility Contrast & Focus",
+        "version": "1.0.0",
+        "author": "StremioX Community",
+        "authorUrl": "https://github.com/Zxldrok",
+        "description": "Contraste renforcé, focus clavier visible et zones d’action plus grandes pour une navigation plus sûre.",
+        "publisher": "StremioX Community",
+        "license": "MIT",
+        "homepage": "https://github.com/Zxldrok/StremioX/tree/main/community-addons/a11y-contrast-focus",
+        "repository": "https://github.com/Zxldrok/StremioX/tree/main/community-addons/a11y-contrast-focus",
+        "category": "accessibility",
+        "features": [
+          "Focus clavier visible",
+          "Textes secondaires plus lisibles",
+          "Cibles tactiles élargies"
+        ],
+        "changelog": "Initial release.",
+        "publishedAt": "2026-11-29T00:00:00.000Z",
+        "size": 2326,
+        "trust": "community",
+        "screenshots": [
+          "screenshots/preview.svg"
+        ],
+        "integrity": {
+          "manifest.json": "e91971abab31f278deae6f58d27f14f6c91bd1a822934e03104dce9b9c39f260",
+          "screenshots/preview.svg": "1ef08d6e0b1fdb11c3db4bc3d091187e025f7e14bac790e9d77461c655fc78cf",
+          "theme.css": "772ffd267ebaf6321d9d79717f2034140155d1b216efee009a8db4b26a7a6c2e"
+        },
+        "compatibility": {
+          "stremioShellRange": ">=4.4.0 <=4.5.0",
+          "stremioUiBuild": null,
+          "serverHash": null
+        },
+        "dependencies": [],
+        "source": "packages/theme/a11y-contrast-focus@1.0.0",
+        "localDirectory": null,
+        "files": {
+          "manifest.json": "https://raw.githubusercontent.com/Zxldrok/StremioX/main/community-addons/a11y-contrast-focus/manifest.json",
+          "screenshots/preview.svg": "https://raw.githubusercontent.com/Zxldrok/StremioX/main/community-addons/a11y-contrast-focus/screenshots/preview.svg",
+          "theme.css": "https://raw.githubusercontent.com/Zxldrok/StremioX/main/community-addons/a11y-contrast-focus/theme.css"
+        },
+        "featured": true
+      },
       {
         "kind": "theme",
         "id": "aurora-accent",
@@ -43,6 +332,270 @@
           "theme.css": "https://raw.githubusercontent.com/Zxldrok/StremioX/main/marketplace/community/packages/theme/aurora-accent@1.0.0/theme.css",
           "screenshots/preview.png": "https://raw.githubusercontent.com/Zxldrok/StremioX/main/marketplace/community/packages/theme/aurora-accent@1.0.0/screenshots/preview.png"
         }
+      },
+      {
+        "kind": "theme",
+        "id": "compact-library",
+        "name": "Compact Library",
+        "version": "1.0.0",
+        "author": "StremioX Community",
+        "authorUrl": "https://github.com/Zxldrok",
+        "description": "Densifie les cartes du Marketplace pour afficher plus de créations sans changer les données affichées.",
+        "publisher": "StremioX Community",
+        "license": "MIT",
+        "homepage": "https://github.com/Zxldrok/StremioX/tree/main/community-addons/compact-library",
+        "repository": "https://github.com/Zxldrok/StremioX/tree/main/community-addons/compact-library",
+        "category": "layout",
+        "features": [
+          "Grille plus dense",
+          "Cartes compactes",
+          "Résumés limités à deux lignes"
+        ],
+        "changelog": "Initial release.",
+        "publishedAt": "2026-11-29T00:00:00.000Z",
+        "size": 2166,
+        "trust": "community",
+        "screenshots": [
+          "screenshots/preview.svg"
+        ],
+        "integrity": {
+          "manifest.json": "939a28faed6354409e2d49938ac781e970c4fa6d102b9ff0f2307249fd7ec392",
+          "screenshots/preview.svg": "a1e9a64e6d6590387e640566d8972210810ee04a1bf95b9b42df1f11e8939a0d",
+          "theme.css": "cf26e8b80a06c521eba3dd59ab4785c65b3edc0a8275d850783b0e06ffbeb0da"
+        },
+        "compatibility": {
+          "stremioShellRange": ">=4.4.0 <=4.5.0",
+          "stremioUiBuild": null,
+          "serverHash": null
+        },
+        "dependencies": [],
+        "source": "packages/theme/compact-library@1.0.0",
+        "localDirectory": null,
+        "files": {
+          "manifest.json": "https://raw.githubusercontent.com/Zxldrok/StremioX/main/community-addons/compact-library/manifest.json",
+          "screenshots/preview.svg": "https://raw.githubusercontent.com/Zxldrok/StremioX/main/community-addons/compact-library/screenshots/preview.svg",
+          "theme.css": "https://raw.githubusercontent.com/Zxldrok/StremioX/main/community-addons/compact-library/theme.css"
+        }
+      },
+      {
+        "kind": "theme",
+        "id": "french-polish",
+        "name": "French Polish",
+        "version": "1.0.0",
+        "author": "StremioX Community",
+        "authorUrl": "https://github.com/Zxldrok",
+        "description": "Ajuste typographie, césure et espacements pour les libellés français plus longs dans le panneau.",
+        "publisher": "StremioX Community",
+        "license": "MIT",
+        "homepage": "https://github.com/Zxldrok/StremioX/tree/main/community-addons/french-polish",
+        "repository": "https://github.com/Zxldrok/StremioX/tree/main/community-addons/french-polish",
+        "category": "localization",
+        "features": [
+          "Césure et retour à la ligne améliorés",
+          "Onglets non tronqués",
+          "Interlignage plus confortable"
+        ],
+        "changelog": "Initial release.",
+        "publishedAt": "2026-11-29T00:00:00.000Z",
+        "size": 2073,
+        "trust": "community",
+        "screenshots": [
+          "screenshots/preview.svg"
+        ],
+        "integrity": {
+          "manifest.json": "586ede87a713d0036fede935b4e94df2538786f88956bdf9cd3ec95c10dd1400",
+          "screenshots/preview.svg": "cf2efdc47566dc399f971c8e584fe012fb68218cd02c41279cb6ec7014db7a1c",
+          "theme.css": "3000869e6e829dd9d4727925162ac5edbaa4129690526f1223d9e1b54152a348"
+        },
+        "compatibility": {
+          "stremioShellRange": ">=4.4.0 <=4.5.0",
+          "stremioUiBuild": null,
+          "serverHash": null
+        },
+        "dependencies": [],
+        "source": "packages/theme/french-polish@1.0.0",
+        "localDirectory": null,
+        "files": {
+          "manifest.json": "https://raw.githubusercontent.com/Zxldrok/StremioX/main/community-addons/french-polish/manifest.json",
+          "screenshots/preview.svg": "https://raw.githubusercontent.com/Zxldrok/StremioX/main/community-addons/french-polish/screenshots/preview.svg",
+          "theme.css": "https://raw.githubusercontent.com/Zxldrok/StremioX/main/community-addons/french-polish/theme.css"
+        }
+      },
+      {
+        "kind": "theme",
+        "id": "no-spoiler-cards",
+        "name": "No Spoiler Cards",
+        "version": "1.0.0",
+        "author": "StremioX Community",
+        "authorUrl": "https://github.com/Zxldrok",
+        "description": "Floute les résumés des cartes jusqu’au survol ou au focus clavier, tout en gardant le texte accessible.",
+        "publisher": "StremioX Community",
+        "license": "MIT",
+        "homepage": "https://github.com/Zxldrok/StremioX/tree/main/community-addons/no-spoiler-cards",
+        "repository": "https://github.com/Zxldrok/StremioX/tree/main/community-addons/no-spoiler-cards",
+        "category": "privacy",
+        "features": [
+          "Résumés masqués par défaut",
+          "Révélation au survol et au focus",
+          "Texte conservé dans le DOM"
+        ],
+        "changelog": "Initial release.",
+        "publishedAt": "2026-11-29T00:00:00.000Z",
+        "size": 2043,
+        "trust": "community",
+        "screenshots": [
+          "screenshots/preview.svg"
+        ],
+        "integrity": {
+          "manifest.json": "34d34869cd1cb9ab7574eb068c96c753ccd6bc32356632c90ed3f9e077c171a8",
+          "screenshots/preview.svg": "80d02d7c62fa2a79e6df62d664a1d9f593f9cae6f4fc5ceecad3041c65c9f10b",
+          "theme.css": "ed12144200eeddaa21257f7da5be78d2da73375fa34f682be0f669621ec32d05"
+        },
+        "compatibility": {
+          "stremioShellRange": ">=4.4.0 <=4.5.0",
+          "stremioUiBuild": null,
+          "serverHash": null
+        },
+        "dependencies": [],
+        "source": "packages/theme/no-spoiler-cards@1.0.0",
+        "localDirectory": null,
+        "files": {
+          "manifest.json": "https://raw.githubusercontent.com/Zxldrok/StremioX/main/community-addons/no-spoiler-cards/manifest.json",
+          "screenshots/preview.svg": "https://raw.githubusercontent.com/Zxldrok/StremioX/main/community-addons/no-spoiler-cards/screenshots/preview.svg",
+          "theme.css": "https://raw.githubusercontent.com/Zxldrok/StremioX/main/community-addons/no-spoiler-cards/theme.css"
+        }
+      },
+      {
+        "kind": "theme",
+        "id": "panel-accent-pack",
+        "name": "Panel Accent — Mint",
+        "version": "1.0.0",
+        "author": "StremioX Community",
+        "authorUrl": "https://github.com/Zxldrok",
+        "description": "Applique un accent vert menthe au lanceur, aux onglets et aux actions du panneau StremioX.",
+        "publisher": "StremioX Community",
+        "license": "MIT",
+        "homepage": "https://github.com/Zxldrok/StremioX/tree/main/community-addons/panel-accent-pack",
+        "repository": "https://github.com/Zxldrok/StremioX/tree/main/community-addons/panel-accent-pack",
+        "category": "appearance",
+        "features": [
+          "Accent cohérent du panneau",
+          "Lanceur recoloré",
+          "CSS uniquement"
+        ],
+        "changelog": "Initial release.",
+        "publishedAt": "2026-11-29T00:00:00.000Z",
+        "size": 2173,
+        "trust": "community",
+        "screenshots": [
+          "screenshots/preview.svg"
+        ],
+        "integrity": {
+          "manifest.json": "cf4be22b88dae0f0331ed45ec6d3a487486c179d9aa68f3c3d9d1c376b0b640e",
+          "screenshots/preview.svg": "1fd2a82b52886df8197aa3cec797dbb0a1153ceacb408bc8d313836561fe662d",
+          "theme.css": "b941c58e5345bc212c45dcc4f76f2c095f32e5fd5c1b7e8e2b492b814283819c"
+        },
+        "compatibility": {
+          "stremioShellRange": ">=4.4.0 <=4.5.0",
+          "stremioUiBuild": null,
+          "serverHash": null
+        },
+        "dependencies": [],
+        "source": "packages/theme/panel-accent-pack@1.0.0",
+        "localDirectory": null,
+        "files": {
+          "manifest.json": "https://raw.githubusercontent.com/Zxldrok/StremioX/main/community-addons/panel-accent-pack/manifest.json",
+          "screenshots/preview.svg": "https://raw.githubusercontent.com/Zxldrok/StremioX/main/community-addons/panel-accent-pack/screenshots/preview.svg",
+          "theme.css": "https://raw.githubusercontent.com/Zxldrok/StremioX/main/community-addons/panel-accent-pack/theme.css"
+        }
+      },
+      {
+        "kind": "theme",
+        "id": "poster-frame-fix",
+        "name": "Poster Frame Fix",
+        "version": "1.0.0",
+        "author": "StremioX Community",
+        "authorUrl": "https://github.com/Zxldrok",
+        "description": "Harmonise le ratio des affiches et rend les états de survol plus lisibles dans les cartes du Marketplace.",
+        "publisher": "StremioX Community",
+        "license": "MIT",
+        "homepage": "https://github.com/Zxldrok/StremioX/tree/main/community-addons/poster-frame-fix",
+        "repository": "https://github.com/Zxldrok/StremioX/tree/main/community-addons/poster-frame-fix",
+        "category": "appearance",
+        "features": [
+          "Ratio d’affiche constant",
+          "Images object-fit",
+          "Survol plus visible"
+        ],
+        "changelog": "Initial release.",
+        "publishedAt": "2026-11-29T00:00:00.000Z",
+        "size": 2001,
+        "trust": "community",
+        "screenshots": [
+          "screenshots/preview.svg"
+        ],
+        "integrity": {
+          "manifest.json": "dff4a1b531806bf3f5e2e44b8167c21bfd81d6a08923cca8ad08631429d9f064",
+          "screenshots/preview.svg": "6fa5a0310275d7f6edd5d74e331a9137b52bcd9a46390aeafd9364440c560be2",
+          "theme.css": "68c900aaf3a968c21c83344ae9b30dc75ce13820d1b9bc94f96373509ce688e2"
+        },
+        "compatibility": {
+          "stremioShellRange": ">=4.4.0 <=4.5.0",
+          "stremioUiBuild": null,
+          "serverHash": null
+        },
+        "dependencies": [],
+        "source": "packages/theme/poster-frame-fix@1.0.0",
+        "localDirectory": null,
+        "files": {
+          "manifest.json": "https://raw.githubusercontent.com/Zxldrok/StremioX/main/community-addons/poster-frame-fix/manifest.json",
+          "screenshots/preview.svg": "https://raw.githubusercontent.com/Zxldrok/StremioX/main/community-addons/poster-frame-fix/screenshots/preview.svg",
+          "theme.css": "https://raw.githubusercontent.com/Zxldrok/StremioX/main/community-addons/poster-frame-fix/theme.css"
+        }
+      },
+      {
+        "kind": "theme",
+        "id": "sx-midnight-pro",
+        "name": "Midnight Pro",
+        "version": "1.0.0",
+        "author": "StremioX Community",
+        "authorUrl": "https://github.com/Zxldrok",
+        "description": "Sombre et professionnel : contraste net, espacement maîtrisé et hiérarchie visuelle plus lisible.",
+        "publisher": "StremioX Community",
+        "license": "MIT",
+        "homepage": "https://github.com/Zxldrok/StremioX/tree/main/community-addons/sx-midnight-pro",
+        "repository": "https://github.com/Zxldrok/StremioX/tree/main/community-addons/sx-midnight-pro",
+        "category": "appearance",
+        "features": [
+          "Palette sombre cohérente",
+          "Contraste renforcé",
+          "Cartes et panneau harmonisés"
+        ],
+        "changelog": "Initial release.",
+        "publishedAt": "2026-11-29T00:00:00.000Z",
+        "size": 2279,
+        "trust": "community",
+        "screenshots": [
+          "screenshots/preview.svg"
+        ],
+        "integrity": {
+          "manifest.json": "7ad6969fbaf7c732bde8df691f09a23fc1c357c5d0d34656a62e142b96444811",
+          "screenshots/preview.svg": "b48bd36a8c8ce8af4b204b6b27b7f30d048c4850e06dfeca985cebf484bd66a4",
+          "theme.css": "ec324f40a520f74d43563e0c0fb9a5736c37bdda011e2c2ee9418cbacc66ec29"
+        },
+        "compatibility": {
+          "stremioShellRange": ">=4.4.0 <=4.5.0",
+          "stremioUiBuild": null,
+          "serverHash": null
+        },
+        "dependencies": [],
+        "source": "packages/theme/sx-midnight-pro@1.0.0",
+        "localDirectory": null,
+        "files": {
+          "manifest.json": "https://raw.githubusercontent.com/Zxldrok/StremioX/main/community-addons/sx-midnight-pro/manifest.json",
+          "screenshots/preview.svg": "https://raw.githubusercontent.com/Zxldrok/StremioX/main/community-addons/sx-midnight-pro/screenshots/preview.svg",
+          "theme.css": "https://raw.githubusercontent.com/Zxldrok/StremioX/main/community-addons/sx-midnight-pro/theme.css"
+        }
       }
     ]
   },
@@ -50,7 +603,7 @@
     {
       "keyId": "community-2026",
       "algorithm": "ed25519",
-      "value": "48e9cf4eb4f012e00877938926b9d6fe4405f2fae6d64e60b94f974cd0743c1bb7e0d46af14aecd0caed5635cca487e06a98cf340d06d320369c76b72dc91202"
+      "value": "817cd918d73f949b1f4bd3bb3fe4dd2a96dcdf50de6f42eb1c2914a3bfe3539a039d1cc9b8e886be141e6a895cb2ab8d0be164d5210e75d42c484d26cfcb6206"
     }
   ]
 }

@@ -151,6 +151,8 @@ pnpm cli -- extensions enable badge-note
 
 The marketplace combines an authoritative local catalog with independently signed HTTPS sources. Public keys, trust and priority are pinned locally; a remote catalog cannot grant itself trust. Browsing uses verified cached snapshots, and package bytes are checked against their published SHA-256 map before installation.
 
+The built-in signed community catalog includes **13 entries**: Aurora Accent plus 12 default addons: `sx-midnight-pro`, `compact-library`, `a11y-contrast-focus`, `reduce-motion-low-power`, `local-clock-badge`, `version-badge`, `shortcut-hint`, `offline-notice`, `panel-accent-pack`, `french-polish`, `poster-frame-fix` and `no-spoiler-cards`. Seven are CSS-only themes and five are sandboxed widget extensions using only `badge`, `notice` or `style-css`. They are available through the bundled community source; register and refresh that source once if it is not already present. Nothing is auto-installed or auto-enabled.
+
 ```powershell
 pnpm cli -- marketplace sources add-default --confirm
 pnpm cli -- marketplace sources refresh

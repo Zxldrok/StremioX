@@ -1,8 +1,8 @@
 # StremioX Community Addons
 
-Unpublished, creator-ready projects. None of these entries is present in the signed catalog.
-The target repository below does not exist yet; create it, tag `v1.0.0`, validate each submission
-and only then open a pull request in the central marketplace repository.
+These 12 addons are included in the built-in signed community catalog, alongside Aurora Accent.
+They are not auto-installed or auto-enabled: users install and enable them explicitly.
+Each entry is pinned to the exact files in this repository and verified with SHA-256.
 
 | Id | Kind | Category | Permissions | Purpose |
 |---|---|---|---|---|
@@ -19,6 +19,6 @@ and only then open a pull request in the central marketplace repository.
 | `poster-frame-fix` | theme | appearance | none | Harmonise le ratio des affiches et rend les états de survol plus lisibles dans les cartes du Marketplace. |
 | `no-spoiler-cards` | theme | privacy | none | Floute les résumés des cartes jusqu’au survol ou au focus clavier, tout en gardant le texte accessible. |
 
-Target repository: https://github.com/Zxldrok/StremioX-Community-Addons
+Catalog source: https://raw.githubusercontent.com/Zxldrok/StremioX/main/marketplace/community/catalog.json
 
 All hashed files use LF bytes and are listed byte-for-byte in each `stremiox.json`.

@@ -6,10 +6,10 @@
   "version": "1.0.0",
   "author": "StremioX Community",
   "authorUrl": "https://github.com/Zxldrok",
-  "repository": "https://github.com/Zxldrok/StremioX-Community-Addons",
+  "repository": "https://github.com/Zxldrok/StremioX/tree/main/community-addons/poster-frame-fix",
   "description": "Harmonise le ratio des affiches et rend les états de survol plus lisibles dans les cartes du Marketplace.",
   "publisher": "StremioX Community",
-  "homepage": "https://github.com/Zxldrok/StremioX-Community-Addons",
+  "homepage": "https://github.com/Zxldrok/StremioX/tree/main/community-addons/poster-frame-fix",
   "license": "MIT",
   "category": "appearance",
   "features": [

@@ -6,10 +6,10 @@
   "version": "1.0.0",
   "author": "StremioX Community",
   "authorUrl": "https://github.com/Zxldrok",
-  "repository": "https://github.com/Zxldrok/StremioX-Community-Addons",
+  "repository": "https://github.com/Zxldrok/StremioX/tree/main/community-addons/a11y-contrast-focus",
   "description": "Contraste renforcé, focus clavier visible et zones d’action plus grandes pour une navigation plus sûre.",
   "publisher": "StremioX Community",
-  "homepage": "https://github.com/Zxldrok/StremioX-Community-Addons",
+  "homepage": "https://github.com/Zxldrok/StremioX/tree/main/community-addons/a11y-contrast-focus",
   "license": "MIT",
   "category": "accessibility",
   "features": [
