@@ -24,6 +24,8 @@
 
 StremioX adds themes, sandboxed extensions, a signed marketplace and an integrated control panel to the real Stremio experience. It does not replace Stremio with another player, does not fork the application and does not read account, library or credential data. Every change is backed up, scoped to StremioX-managed state and reversible.
 
+> **Beta — not functional for everyday use yet.** StremioX is experimental and still under active development. The automated checks and isolated smoke tests described below pass, but that does not mean the product is ready for regular use. Do not use it as your primary Stremio setup.
+
 > Current release: **0.4.2** · Verified with Stremio Desktop **4.4.181** · Community Marketplace with 12 default addons, `doctor` and PowerShell completion are available. · [Project site](https://zxldrok.github.io/StremioX/)
 
 ---
@@ -260,7 +262,7 @@ pnpm cli -- --help
 
 ## Status
 
-Phases 1–16 and the Community Marketplace are implemented and verified, including `doctor`, static PowerShell completion and GitHub-driven creator publication. StremioX currently targets Windows x64 and has been validated against Stremio Desktop `4.4.181`.
+Phases 1–16 and the Community Marketplace are implemented and verified, including `doctor`, static PowerShell completion and GitHub-driven creator publication. StremioX currently targets Windows x64 and has been validated against Stremio Desktop `4.4.181`. It remains a **beta** and is **not functional for everyday use yet**; the passing checks are engineering evidence, not a claim of end-user readiness.
 
 ## License
 

@@ -2,6 +2,10 @@
 
 Last updated: 2026-11-29
 
+## Release status
+
+**Beta — not functional for everyday use yet.** StremioX is experimental and still under active development. The tables and command results below document verified components and isolated tests; they are engineering evidence, not a claim that the product is ready for regular end-user use. Do not use StremioX as your primary Stremio setup.
+
 ## Implemented and verified
 
 | Feature | Evidence |
@@ -29,7 +33,7 @@ Last updated: 2026-11-29
 | Token-protected overlay control endpoints | Health/shutdown requests require the generated state token |
 | Optional `custom.css` / `custom.js` injection hooks | Unit/integration test confirms generated injection assets |
 | `@stremiox/themes` package with validated CSS-only manifests | Theme unit tests pass; unsafe paths, missing compatibility, and bad hashes are rejected |
-| Version/UI-build compatibility context | `overlay serve` refreshes shell `4.4.181` / UI build `d81e11`; isolated CLI smoke test verified `context.json` |
+| Version/UI-build compatibility context | `overlay serve` refreshes Desktop `4.4.181`, Shell `4.4.183`, and UI build `d81e11`; isolated CLI smoke test verified `context.json` |
 | Theme install/list/enable/disable/uninstall with reversible state | Unit tests and isolated CLI smoke test pass; uninstall retains package in `.trash` |
 | Deterministic theme CSS composition with dependency ordering | Unit test verifies dependencies are emitted before dependents |
 | Enabled themes injected into the official overlay shell | Overlay integration test verifies theme CSS is emitted before `custom.css` |
@@ -75,7 +79,7 @@ Last updated: 2026-11-29
 | Published v0.4.2 | Tag `v0.4.2` on `5f12da6`; Release run `46284432131` succeeded; release ID `RE_kwDOV_q_Cs4bkRjC` contains exactly the ZIP and sidecar, API and downloaded digests match the deterministic local build, curated English notes are applied, and the downloaded archive installed `0.4.2` in isolation with checksum verification, shim, completion, path diagnostics, unchanged user `PATH` and no use of the real install root |
 | Default community addon library | 12 projects under `community-addons/`: 7 CSS-only themes and 5 widget extensions, all included in the built-in signed catalog and pinned to exact repository bytes. All 12 passed `marketplace publish validate`, and `pnpm validate:catalog` verified every entry, hash and manifest |
 
-Current totals after all phases: `pnpm test` → **142 tests, 139 passed, 3 skipped** (core 5, detector 14, themes 10, extensions 13, backup 12 pass + 2 skip, marketplace 41 pass + 1 skip, overlay 15, patcher 8, doctor 5, cli 16). All three skips are Windows `EPERM` on file-symlink creation in tests; junction/hardlink cases are covered and rejected.
+Current totals after all phases: `pnpm test` → **144 tests, 141 passed, 3 skipped** (core 5, detector 14, themes 11, extensions 14, backup 12 pass + 2 skip, marketplace 41 pass + 1 skip, overlay 15, patcher 8, doctor 5, cli 16). All three skips are Windows `EPERM` on file-symlink creation in tests; junction/hardlink cases are covered and rejected. These totals are engineering checks only; the product remains beta and not functional for everyday use.
 
 Version `0.4.2` is published at https://github.com/Zxldrok/StremioX/releases/tag/v0.4.2. Its archive SHA-256 is `7e9ef270edc509977788acf2028172ef6b0762e446baa6953104d458cef486f2` and its sidecar SHA-256 is `10c37a8b9ca7231456ed95d7aaab3e436eac4ff68196caa2faaa92ca61632f19`; the GitHub API digests and freshly downloaded asset digests both match the deterministic local build. Two consecutive `pnpm release:pack` runs produced the same digest, `pnpm validate:release --tag v0.4.2` passed for both the local and downloaded archives, Release run `46284432131` succeeded, and curated English release notes are applied. The downloaded public archive installed `0.4.2` in an isolated `APPDATA`, `LOCALAPPDATA`, `USERPROFILE`, bin, temp and install root with checksum verification, shim creation, `completion powershell` available, `marketplace sources paths` resolving inside the isolated appdata, and user/process `PATH` and the real install root untouched. This release ships the centralized Stremio Shell runtime detection fix. The `v0.4.1` checksums below remain the evidence for the previous release.
 
@@ -167,7 +171,7 @@ node --import tsx packages\cli\src\index.ts themes enable violet-accent --json
 node --import tsx packages\cli\src\index.ts themes disable violet-accent --json
 node --import tsx packages\cli\src\index.ts themes uninstall violet-accent --confirm --json
 node --import tsx packages\cli\src\index.ts extensions list --json
-node --import tsx packages\cli\src\index.ts extensions install examples\extensions\badge-note --shell-version 4.4.181 --ui-build d81e11 --json
+node --import tsx packages\cli\src\index.ts extensions install examples\extensions\badge-note --desktop-version 4.4.181 --shell-version 4.4.183 --ui-build d81e11 --json
 node --import tsx packages\cli\src\index.ts extensions enable badge-note --json
 node --import tsx packages\cli\src\index.ts extensions list --json
 node --import tsx packages\cli\src\index.ts extensions disable badge-note --json
@@ -181,7 +185,7 @@ node --import tsx packages\cli\src\index.ts marketplace sources add-default --co
 node --import tsx packages\cli\src\index.ts marketplace sources list --json
 node --import tsx packages\cli\src\index.ts marketplace overview --json
 node --import tsx packages\cli\src\index.ts marketplace browse --scope local --json
-node --import tsx packages\cli\src\index.ts marketplace install violet-accent --confirm --shell-version 4.4.181 --ui-build d81e11 --json
+node --import tsx packages\cli\src\index.ts marketplace install violet-accent --confirm --desktop-version 4.4.181 --shell-version 4.4.183 --ui-build d81e11 --json
 node --import tsx packages\cli\src\index.ts marketplace update violet-accent --check --json
 node --import tsx packages\cli\src\index.ts marketplace update violet-accent --confirm --json
 node --import tsx packages\cli\src\index.ts marketplace remove violet-accent --confirm --json
