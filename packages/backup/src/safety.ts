@@ -98,7 +98,7 @@ export function isSafeBackupTarget(
   );
 }
 
-async function canonicalPath(value: string): Promise<string> {
+export async function canonicalPath(value: string): Promise<string> {
   // Windows can expose the same location as an 8.3 short path (RUNNER~1) or a
   // long path (runneradmin). realpath() returns the long form, so allowlist
   // entries must be canonicalised before the post-realpath comparison.
