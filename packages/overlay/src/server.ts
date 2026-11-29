@@ -1,15 +1,33 @@
+import { createHash, timingSafeEqual } from "node:crypto";
 import http, { type IncomingMessage, type ServerResponse } from "node:http";
-import { classifyAsset, getOrFetchAsset, validateSourceUrl } from "./assets.js";
+import net from "node:net";
+import {
+  classifyAsset,
+  getOrFetchAsset,
+  isPinnedAssetRequest,
+  validateSourceUrl,
+} from "./assets.js";
 import { createBackendResolver, type BackendTarget } from "./backend.js";
 import { loadCustomization } from "./customization.js";
 import { patchShellHtml } from "./patch.js";
 import { proxyToBackend } from "./proxy.js";
-import type {
-  OverlayConfig,
-  OverlayHandle,
-  OverlayRequestLog,
-  OverlayRuntimeState,
+import {
+  isOverlayRuntimeState,
+  type OverlayConfig,
+  type OverlayHandle,
+  type OverlayRequestLog,
+  type OverlayRuntimeState,
 } from "./types.js";
+
+const INJECTION_CSP =
+  "default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; img-src 'self' data:";
+
+function securityHeaders(): Record<string, string> {
+  return {
+    "x-content-type-options": "nosniff",
+    "referrer-policy": "no-referrer",
+  };
+}
 
 function sendJson(res: ServerResponse, status: number, value: unknown): void {
   const body = JSON.stringify(value, null, 2);
@@ -17,6 +35,7 @@ function sendJson(res: ServerResponse, status: number, value: unknown): void {
     "content-type": "application/json; charset=utf-8",
     "content-length": Buffer.byteLength(body),
     "cache-control": "no-store",
+    ...securityHeaders(),
   });
   res.end(body);
 }
@@ -27,19 +46,53 @@ function sendText(
   contentType: string,
   body: string | Buffer,
   cacheControl: string,
+  extraHeaders: Record<string, string> = {},
 ): void {
   res.writeHead(status, {
     "content-type": contentType,
     "content-length": typeof body === "string" ? Buffer.byteLength(body) : body.length,
     "cache-control": cacheControl,
+    ...securityHeaders(),
+    ...extraHeaders,
   });
   res.end(body);
 }
 
+function isLoopbackHost(host: string): boolean {
+  const normalized = host.trim().toLowerCase().replace(/^\[|\]$/g, "");
+  if (normalized === "localhost") return true;
+  const family = net.isIP(normalized);
+  if (family === 4) return normalized.startsWith("127.");
+  if (family === 6) return normalized === "::1" || normalized === "0:0:0:0:0:0:0:1";
+  return false;
+}
+
+function sanitizeUrl(raw: string): string {
+  try {
+    const parsed = new URL(raw, "http://127.0.0.1");
+    if (parsed.searchParams.has("stremiox_token")) {
+      parsed.searchParams.delete("stremiox_token");
+      return `${parsed.pathname}${parsed.search}`;
+    }
+  } catch {
+    // Keep the original value if it cannot be parsed.
+  }
+  return raw;
+}
+
+function tokenDigest(value: string): Buffer {
+  return createHash("sha256").update(value, "utf8").digest();
+}
+
 export function createOverlayServer(config: OverlayConfig): OverlayHandle {
-  const candidateSourceUrl = validateSourceUrl(config.sourceUrl);
+  if (!isLoopbackHost(config.host) && config.allowNonLoopbackHost !== true) {
+    throw new Error("Non-loopback overlay hosts require allowNonLoopbackHost opt-in");
+  }
+  const candidateSourceUrl = validateSourceUrl(config.sourceUrl, {
+    allowHttp: config.allowHttpSource === true,
+  });
   if (!candidateSourceUrl) {
-    throw new Error("Overlay source URL must be an http(s) URL without credentials");
+    throw new Error("Overlay source URL must be an https URL without credentials");
   }
   const sourceUrl: string = candidateSourceUrl;
 
@@ -64,66 +117,108 @@ export function createOverlayServer(config: OverlayConfig): OverlayHandle {
     logs.push({
       at: new Date().toISOString(),
       method: req.method ?? "GET",
-      url: req.url ?? "/",
+      url: sanitizeUrl(req.url ?? "/"),
       kind,
     });
     if (logs.length > 60) logs.shift();
   }
 
-  function tokenMatches(req: IncomingMessage): boolean {
+  function tokenMatches(req: IncomingMessage, parsed: URL): boolean {
     if (!config.token) return true;
-    return req.headers["x-stremiox-token"] === config.token;
+    const candidates: string[] = [];
+    const header = req.headers["x-stremiox-token"];
+    if (typeof header === "string") candidates.push(header);
+    else if (Array.isArray(header)) candidates.push(...header);
+    const query = parsed.searchParams.get("stremiox_token");
+    if (query !== null) candidates.push(query);
+    if (candidates.length === 0) return false;
+
+    const expected = tokenDigest(config.token);
+    return candidates.some((candidate) => timingSafeEqual(expected, tokenDigest(candidate)));
   }
 
   async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
     const parsed = new URL(req.url ?? "/", "http://127.0.0.1");
     const pathname = parsed.pathname;
 
-    if (pathname === "/stremiox/health") {
+    if (pathname.startsWith("/stremiox/")) {
       record("control", req);
-      if (!tokenMatches(req)) {
+      if (!tokenMatches(req, parsed)) {
         sendJson(res, 403, { error: "invalid-token" });
         return;
       }
-      activeBackend = await backend.resolve();
-      sendJson(res, 200, getState());
-      return;
-    }
 
-    if (pathname === "/stremiox/shutdown" && req.method === "POST") {
-      record("control", req);
-      if (!tokenMatches(req)) {
-        sendJson(res, 403, { error: "invalid-token" });
+      if (pathname === "/stremiox/health") {
+        if (req.method !== "GET") {
+          sendJson(res, 405, { error: "method-not-allowed" });
+          return;
+        }
+        activeBackend = await backend.resolve();
+        const state = getState();
+        if (!isOverlayRuntimeState(state)) {
+          throw new Error("Overlay runtime state failed schema validation");
+        }
+        sendJson(res, 200, state);
         return;
       }
-      sendJson(res, 200, { stopping: true });
-      setImmediate(() => {
-        void stop();
-      });
-      return;
-    }
 
-    if (pathname === "/stremiox/rendered") {
-      record("injection", req);
-      res.writeHead(204);
-      res.end();
-      return;
-    }
-
-    if (pathname === "/stremiox/inject.css" || pathname === "/stremiox/inject.js") {
-      record("injection", req);
-      const customization = await loadCustomization(config.env, config.showBadge);
-      if (pathname.endsWith(".css")) {
-        sendText(res, 200, "text/css; charset=utf-8", customization.css, "no-store");
-      } else {
-        sendText(
-          res,
-          200,
-          "application/javascript; charset=utf-8",
-          customization.js,
-          "no-store",
-        );
+      if (pathname === "/stremiox/shutdown") {
+        if (req.method !== "POST") {
+          sendJson(res, 405, { error: "method-not-allowed" });
+          return;
+        }
+        sendJson(res, 200, { stopping: true });
+        let scheduled = false;
+        const schedule = (): void => {
+          if (scheduled) return;
+          scheduled = true;
+          // Let the 200 response reach the client before closing the listener.
+          setTimeout(() => {
+            void stop();
+          }, 25).unref();
+        };
+        if (res.writableFinished) schedule();
+        else {
+          res.once("finish", schedule);
+          res.once("close", schedule);
+        }
+        return;
       }
+
+      if (pathname === "/stremiox/rendered") {
+        if (req.method !== "GET") {
+          sendJson(res, 405, { error: "method-not-allowed" });
+          return;
+        }
+        res.writeHead(204);
+        res.end();
+        return;
+      }
+
+      if (pathname === "/stremiox/inject.css" || pathname === "/stremiox/inject.js") {
+        if (req.method !== "GET") {
+          sendJson(res, 405, { error: "method-not-allowed" });
+          return;
+        }
+        const customization = await loadCustomization(config.env, config.showBadge, config.token);
+        if (pathname.endsWith(".css")) {
+          sendText(res, 200, "text/css; charset=utf-8", customization.css, "no-store", {
+            "content-security-policy": INJECTION_CSP,
+          });
+        } else {
+          sendText(
+            res,
+            200,
+            "application/javascript; charset=utf-8",
+            customization.js,
+            "no-store",
+            { "content-security-policy": INJECTION_CSP },
+          );
+        }
+        return;
+      }
+
+      sendJson(res, 404, { error: "not-found" });
       return;
     }
 
@@ -134,6 +229,7 @@ export function createOverlayServer(config: OverlayConfig): OverlayHandle {
         res.writeHead(302, {
           location: `${parsed.pathname}${parsed.search}`,
           "cache-control": "no-store",
+          ...securityHeaders(),
         });
         res.end();
         return;
@@ -143,9 +239,14 @@ export function createOverlayServer(config: OverlayConfig): OverlayHandle {
       const asset = classifyAsset("/", config.uiBuild);
       if (!asset) throw new Error("Could not classify the shell HTML request");
       const served = await getOrFetchAsset(sourceUrl, asset, config.env);
+      const tokenQuery = config.token
+        ? `?stremiox_token=${encodeURIComponent(config.token)}`
+        : "";
       const patched = patchShellHtml(served.bytes.toString("utf8"), {
         uiBuild: config.uiBuild,
         streamingServer: streamingServerUrl(),
+        cssUrl: `/stremiox/inject.css${tokenQuery}`,
+        jsUrl: `/stremiox/inject.js${tokenQuery}`,
       });
       sendText(res, 200, "text/html; charset=utf-8", patched.html, "no-store");
       return;
@@ -160,14 +261,22 @@ export function createOverlayServer(config: OverlayConfig): OverlayHandle {
           ? "no-store"
           : asset.kind === "image" || asset.kind === "icon"
             ? "public, max-age=86400"
-            : "public, max-age=31536000, immutable";
+            : isPinnedAssetRequest(asset)
+              ? "public, max-age=31536000, immutable"
+              : "public, max-age=3600";
       sendText(res, 200, served.contentType, served.bytes, cacheControl);
       return;
     }
 
     record("proxy", req);
     activeBackend = await backend.resolve();
-    await proxyToBackend(req, res, backend);
+    await proxyToBackend(req, res, backend, {
+      resolvedTarget: activeBackend ?? null,
+      overlayPort: actualPort(),
+      overlayHost: config.host,
+      requestTimeoutMs: config.proxyTimeoutMs,
+      responseTimeoutMs: config.proxyTimeoutMs,
+    });
   }
 
   function getState(): OverlayRuntimeState {
@@ -190,12 +299,12 @@ export function createOverlayServer(config: OverlayConfig): OverlayHandle {
   const server = http.createServer((req, res) => {
     void handle(req, res).catch((error: unknown) => {
       record("error", req);
-      if (!res.headersSent) {
+      if (!res.headersSent && !res.writableEnded) {
         sendJson(res, 500, {
           error: "overlay-error",
           message: error instanceof Error ? error.message : String(error),
         });
-      } else {
+      } else if (!res.writableEnded) {
         res.end();
       }
     });
@@ -206,14 +315,26 @@ export function createOverlayServer(config: OverlayConfig): OverlayHandle {
     stopping = true;
     await new Promise<void>((resolve) => {
       let settled = false;
+      let graceTimer: NodeJS.Timeout | undefined;
+      let hardTimer: NodeJS.Timeout | undefined;
+      let closeTimer: NodeJS.Timeout | undefined;
       const finish = (): void => {
         if (settled) return;
         settled = true;
+        if (graceTimer) clearTimeout(graceTimer);
+        if (hardTimer) clearTimeout(hardTimer);
+        if (closeTimer) clearTimeout(closeTimer);
         resolve();
       };
+      graceTimer = setTimeout(() => {
+        server.closeAllConnections?.();
+        closeTimer = setTimeout(finish, 100);
+        closeTimer.unref();
+      }, 200);
+      graceTimer.unref();
+      hardTimer = setTimeout(finish, 2000);
+      hardTimer.unref();
       server.close(finish);
-      server.closeAllConnections?.();
-      setTimeout(finish, 1000).unref();
     });
   }
 

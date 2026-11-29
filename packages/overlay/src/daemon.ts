@@ -1,8 +1,9 @@
-import { spawn, type ChildProcess } from "node:child_process";
+import { execFile, spawn, type ChildProcess } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { open, readFile } from "node:fs/promises";
 import net from "node:net";
 import path from "node:path";
+import { promisify } from "node:util";
 import { ensureDirectory, fail, ok, type OperationResult } from "@stremiox/core";
 import {
   clearOverlayState,
@@ -10,8 +11,13 @@ import {
   readOverlayState,
   writeOverlayState,
 } from "./paths.js";
-import type { OverlayRuntimeState, OverlayStateFile } from "./types.js";
+import {
+  isOverlayRuntimeState,
+  type OverlayRuntimeState,
+  type OverlayStateFile,
+} from "./types.js";
 
+const execFileAsync = promisify(execFile);
 const DEFAULT_DAEMON_TIMEOUT_MS = 10000;
 
 function delay(ms: number): Promise<void> {
@@ -35,43 +41,78 @@ async function portOpen(port: number): Promise<boolean> {
   });
 }
 
+interface HealthResponse {
+  status: number;
+  state: OverlayRuntimeState | undefined;
+}
+
 async function requestHealth(
   port: number,
-  token: string | undefined,
-  method: "GET" | "POST" = "GET",
-): Promise<{ status: number; body: unknown } | undefined> {
+  token: string,
+): Promise<HealthResponse | undefined> {
   try {
-    const response = await fetch(`http://127.0.0.1:${port}/stremiox/health${
-      method === "POST" ? "" : ""
-    }`, {
-      method,
-      headers: token ? { "x-stremiox-token": token } : {},
+    const response = await fetch(`http://127.0.0.1:${port}/stremiox/health`, {
+      method: "GET",
+      headers: { "x-stremiox-token": token },
       signal: AbortSignal.timeout(600),
     });
     const text = await response.text();
-    let body: unknown;
+    let parsed: unknown;
     try {
-      body = JSON.parse(text) as unknown;
+      parsed = JSON.parse(text) as unknown;
     } catch {
-      body = text;
+      return { status: response.status, state: undefined };
     }
-    return { status: response.status, body };
+    return {
+      status: response.status,
+      state: isOverlayRuntimeState(parsed) ? parsed : undefined,
+    };
   } catch {
     return undefined;
   }
 }
 
-async function requestShutdown(port: number, token: string | undefined): Promise<number | undefined> {
+async function requestShutdown(port: number, token: string): Promise<number | undefined> {
   try {
     const response = await fetch(`http://127.0.0.1:${port}/stremiox/shutdown`, {
       method: "POST",
-      headers: token ? { "x-stremiox-token": token } : {},
-      signal: AbortSignal.timeout(1000),
+      headers: { "x-stremiox-token": token },
+      signal: AbortSignal.timeout(1500),
     });
     return response.status;
   } catch {
     return undefined;
   }
+}
+
+function isProcessAlive(pid: number): boolean {
+  if (!Number.isInteger(pid) || pid <= 0) return false;
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function killPid(pid: number): Promise<void> {
+  if (!isProcessAlive(pid)) return;
+  if (process.platform === "win32") {
+    await execFileAsync("taskkill.exe", ["/PID", String(pid), "/T", "/F"], {
+      windowsHide: true,
+    }).catch(() => undefined);
+  } else {
+    try {
+      process.kill(pid, "SIGKILL");
+    } catch {
+      // The child may already have exited.
+    }
+  }
+}
+
+async function killChild(child: ChildProcess): Promise<void> {
+  if (child.exitCode !== null || child.signalCode !== null) return;
+  if (child.pid) await killPid(child.pid);
 }
 
 async function logTail(env: NodeJS.ProcessEnv): Promise<string> {
@@ -80,6 +121,17 @@ async function logTail(env: NodeJS.ProcessEnv): Promise<string> {
   } catch {
     return "";
   }
+}
+
+let operationQueue: Promise<unknown> = Promise.resolve();
+
+function withDaemonLock<T>(operation: () => Promise<T>): Promise<T> {
+  const result = operationQueue.then(operation, operation);
+  operationQueue = result.then(
+    () => undefined,
+    () => undefined,
+  );
+  return result;
 }
 
 export interface StartOverlayDaemonOptions {
@@ -94,7 +146,7 @@ export interface StartOverlayDaemonOptions {
   timeoutMs?: number;
 }
 
-export async function startOverlayDaemon(
+async function startOverlayDaemonLocked(
   options: StartOverlayDaemonOptions,
 ): Promise<OperationResult<OverlayStateFile>> {
   const env = options.env ?? process.env;
@@ -102,10 +154,20 @@ export async function startOverlayDaemon(
   const timeoutMs = options.timeoutMs ?? DEFAULT_DAEMON_TIMEOUT_MS;
 
   const existing = await readOverlayState(env);
-  if (existing && (await requestHealth(port, existing.token))) {
-    return ok(existing, `StremioX overlay is already running on port ${port}`);
+  if (existing) {
+    const health = await requestHealth(existing.port, existing.token);
+    if (health?.status === 200 && health.state) {
+      if (isProcessAlive(existing.pid)) {
+        return ok(existing, `StremioX overlay is already running on port ${port}`);
+      }
+      await clearOverlayState(env);
+      return fail(
+        "incompatible",
+        `Overlay state references a stale process on port ${existing.port}`,
+      );
+    }
+    await clearOverlayState(env);
   }
-  if (existing) await clearOverlayState(env);
   if (await portOpen(port)) {
     return fail(
       "incompatible",
@@ -114,12 +176,12 @@ export async function startOverlayDaemon(
   }
 
   const token = randomBytes(24).toString("hex");
-  const state: OverlayStateFile = {
+  let state: OverlayStateFile = {
     version: 1,
     port,
     token,
     startedAt: new Date().toISOString(),
-    pid: process.pid,
+    pid: 0,
     sourceUrl: options.sourceUrl ?? "https://app.strem.io/shell-v4.4/",
     uiBuild: options.uiBuild ?? "d81e11",
     backendPort: options.backendPort ?? null,
@@ -140,6 +202,7 @@ export async function startOverlayDaemon(
   await ensureDirectory(path.dirname(getOverlayLogPath(env)));
   const log = await open(getOverlayLogPath(env), "a");
   let child: ChildProcess | undefined;
+  let spawnError: unknown;
   try {
     const args = [
       ...(options.entryIsTs ? ["--import", "tsx"] : []),
@@ -155,25 +218,52 @@ export async function startOverlayDaemon(
       stdio: ["ignore", log.fd, log.fd],
       windowsHide: true,
     });
-    child.once("error", () => undefined);
+    child.once("error", (error) => {
+      spawnError = error;
+    });
     child.unref();
+    if (!child.pid) throw new Error("Overlay child process did not expose a pid");
+    state = { ...state, pid: child.pid };
+    await writeOverlayState(state, env);
+  } catch (error) {
+    spawnError = error;
   } finally {
     await log.close();
   }
 
+  if (spawnError !== undefined || !child?.pid) {
+    if (child) await killChild(child);
+    await clearOverlayState(env);
+    const message = spawnError instanceof Error ? spawnError.message : String(spawnError);
+    return fail("error", `StremioX overlay failed to start: ${message}`);
+  }
+
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
-    if (child.exitCode !== null) break;
+    if (child.exitCode !== null || child.signalCode !== null || spawnError !== undefined) {
+      await killChild(child);
+      await clearOverlayState(env);
+      return fail("error", "StremioX overlay child process exited before becoming ready");
+    }
     const health = await requestHealth(port, token);
-    if (health && health.status === 200) return ok(state, `StremioX overlay started on port ${port}`);
+    if (health?.status === 200 && health.state) {
+      return ok(state, `StremioX overlay started on port ${port}`);
+    }
     await delay(200);
   }
 
+  await killChild(child);
   await clearOverlayState(env);
   return fail(
     "error",
     `StremioX overlay did not become ready on port ${port}. Log: ${(await logTail(env)).trim() || "no log output"}`,
   );
+}
+
+export async function startOverlayDaemon(
+  options: StartOverlayDaemonOptions,
+): Promise<OperationResult<OverlayStateFile>> {
+  return withDaemonLock(() => startOverlayDaemonLocked(options));
 }
 
 export interface OverlayControlOptions {
@@ -188,13 +278,13 @@ export async function getOverlayStatus(
   const state = await readOverlayState(env);
   if (!state) return fail("error", "No StremioX overlay is running");
   const health = await requestHealth(state.port, state.token);
-  if (!health || health.status !== 200) {
+  if (!health || health.status !== 200 || !health.state) {
     return fail("error", `Overlay state exists but port ${state.port} is not responding`);
   }
-  return ok(health.body as OverlayRuntimeState, `StremioX overlay running on port ${state.port}`);
+  return ok(health.state, `StremioX overlay running on port ${state.port}`);
 }
 
-export async function stopOverlayDaemon(
+async function stopOverlayDaemonLocked(
   options: OverlayControlOptions = {},
 ): Promise<OperationResult<{ stopped: boolean }>> {
   const env = options.env ?? process.env;
@@ -208,10 +298,26 @@ export async function stopOverlayDaemon(
   }
 
   const deadline = Date.now() + timeoutMs;
+  let stillRunning = false;
   while (Date.now() < deadline) {
-    if (!(await requestHealth(state.port, state.token))) break;
+    const health = await requestHealth(state.port, state.token);
+    if (!health || health.status !== 200 || !health.state) break;
+    stillRunning = true;
     await delay(150);
+  }
+  if (stillRunning) {
+    const health = await requestHealth(state.port, state.token);
+    if (health?.status === 200 && health.state) {
+      await killPid(state.pid);
+      await delay(150);
+    }
   }
   await clearOverlayState(env);
   return ok({ stopped: true }, `StremioX overlay stopped on port ${state.port}`);
+}
+
+export async function stopOverlayDaemon(
+  options: OverlayControlOptions = {},
+): Promise<OperationResult<{ stopped: boolean }>> {
+  return withDaemonLock(() => stopOverlayDaemonLocked(options));
 }

@@ -31,6 +31,11 @@ export interface OverlayConfig {
   env: NodeJS.ProcessEnv;
   token?: string;
   showBadge: boolean;
+  /** Opt-in for a local plain-HTTP asset source; HTTPS is required by default. */
+  allowHttpSource?: boolean;
+  /** Opt-in for binding a non-loopback interface; loopback is required by default. */
+  allowNonLoopbackHost?: boolean;
+  proxyTimeoutMs?: number;
 }
 
 export interface OverlayRequestLog {
@@ -53,6 +58,25 @@ export interface OverlayRuntimeState {
   pid: number;
   requestCount: number;
   lastRequests: OverlayRequestLog[];
+}
+
+export function isOverlayRuntimeState(value: unknown): value is OverlayRuntimeState {
+  if (typeof value !== "object" || value === null) return false;
+  const candidate = value as Partial<OverlayRuntimeState>;
+  return (
+    candidate.status === "running" &&
+    typeof candidate.host === "string" &&
+    Number.isInteger(candidate.port) &&
+    typeof candidate.sourceUrl === "string" &&
+    typeof candidate.uiBuild === "string" &&
+    (candidate.backendPort === null || Number.isInteger(candidate.backendPort)) &&
+    (candidate.activeBackendPort === null || Number.isInteger(candidate.activeBackendPort)) &&
+    (candidate.activeBackendHost === null || typeof candidate.activeBackendHost === "string") &&
+    typeof candidate.startedAt === "string" &&
+    Number.isInteger(candidate.pid) &&
+    typeof candidate.requestCount === "number" &&
+    Array.isArray(candidate.lastRequests)
+  );
 }
 
 export interface OverlayStateFile {

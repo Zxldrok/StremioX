@@ -10,9 +10,17 @@ import {
   writeExtensionContext,
 } from "@stremiox/extensions";
 import { enableTheme, installTheme, writeThemeContext } from "@stremiox/themes";
-import { classifyAsset, validateSourceUrl } from "../src/assets.js";
-import { getCustomCssPath } from "../src/paths.js";
+import {
+  classifyAsset,
+  getOrFetchAsset,
+  isPinnedAssetRequest,
+  validateSourceUrl,
+  verifyCachedAsset,
+} from "../src/assets.js";
+import { createBackendResolver } from "../src/backend.js";
+import { getCustomCssPath, getOverlayCacheDirectory } from "../src/paths.js";
 import { patchShellHtml } from "../src/patch.js";
+import { proxyToBackend } from "../src/proxy.js";
 import { createOverlayServer } from "../src/server.js";
 import type { OverlayHandle } from "../src/types.js";
 
@@ -68,6 +76,11 @@ function overlayPort(handle: OverlayHandle): number {
 
 test("validates source URLs and classifies only known shell assets", () => {
   assert.equal(validateSourceUrl("https://app.strem.io/shell-v4.4/"), "https://app.strem.io/shell-v4.4/");
+  assert.equal(validateSourceUrl("http://app.strem.io/shell-v4.4/"), undefined);
+  assert.equal(
+    validateSourceUrl("http://127.0.0.1:1234/shell/", { allowHttp: true }),
+    "http://127.0.0.1:1234/shell/",
+  );
   assert.equal(validateSourceUrl("file:///C:/evil"), undefined);
   assert.equal(classifyAsset("/", "test")?.kind, "html");
   assert.equal(classifyAsset("/blob.js?ver=test", "test")?.kind, "script");
@@ -114,6 +127,12 @@ test("serves patched UI, caches assets, and proxies Stremio server requests", as
 
   const backend = await startFakeServer((req, res, requests) => {
     requests.push(`${req.method} ${req.url ?? "/"}`);
+    if (req.method === "GET" && req.url === "/") {
+      // Real Stremio answers the detection probe with a streamingServer redirect.
+      res.writeHead(302, { location: "/?streamingServer=http%3A%2F%2F127.0.0.1%3A11470%2F" });
+      res.end();
+      return;
+    }
     const body = JSON.stringify({ path: req.url, method: req.method });
     res.writeHead(200, {
       "content-type": "application/json",
@@ -134,6 +153,7 @@ test("serves patched UI, caches assets, and proxies Stremio server requests", as
       uiBuild: "test",
       backendPort: backendAddress.port,
       env,
+      allowHttpSource: true,
       showBadge: true,
     });
     await new Promise<void>((resolve, reject) => {
@@ -315,5 +335,402 @@ test("injects sandboxed extension runtime into the overlay JavaScript asset", as
   } finally {
     if (handle) await handle.stop();
     await rm(root, { recursive: true, force: true, maxRetries: 8, retryDelay: 50 }).catch(() => undefined);
+  }
+});
+
+test("requires a token on every control and injection endpoint", async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "stremiox-overlay-token-test-"));
+  const env: NodeJS.ProcessEnv = { ...process.env, APPDATA: path.join(root, "appdata") };
+  const token = "tok$en&'quoted";
+  const upstream = await startFakeServer((req, res) => {
+    if (req.url === "/shell-v4.4/") {
+      res.writeHead(200, { "content-type": "text/html" });
+      res.end(SHELL_HTML);
+      return;
+    }
+    res.writeHead(404);
+    res.end();
+  });
+
+  let handle: OverlayHandle | undefined;
+  try {
+    handle = createOverlayServer({
+      host: "127.0.0.1",
+      port: 0,
+      sourceUrl: `${upstream.url}/shell-v4.4/`,
+      uiBuild: "test",
+      backendPort: null,
+      env,
+      token,
+      allowHttpSource: true,
+      showBadge: false,
+    });
+    await new Promise<void>((resolve, reject) => {
+      handle?.server.once("error", reject);
+      handle?.server.listen(0, "127.0.0.1", resolve);
+    });
+    const base = `http://127.0.0.1:${overlayPort(handle)}`;
+    const endpoints = [
+      { path: "/stremiox/health", ok: 200 },
+      { path: "/stremiox/inject.css", ok: 200 },
+      { path: "/stremiox/inject.js", ok: 200 },
+      { path: "/stremiox/rendered", ok: 204 },
+    ];
+
+    for (const endpoint of endpoints) {
+      assert.equal((await request(`${base}${endpoint.path}`)).status, 403);
+      const byHeader = await request(`${base}${endpoint.path}`, {
+        headers: { "x-stremiox-token": token },
+      });
+      assert.equal(byHeader.status, endpoint.ok);
+      const byQuery = await request(
+        `${base}${endpoint.path}?stremiox_token=${encodeURIComponent(token)}`,
+      );
+      assert.equal(byQuery.status, endpoint.ok);
+    }
+
+    const wrongToken = await request(`${base}/stremiox/health`, {
+      headers: { "x-stremiox-token": "not-the-token" },
+    });
+    assert.equal(wrongToken.status, 403);
+
+    const wrongMethod = await request(`${base}/stremiox/health`, {
+      method: "POST",
+      headers: { "x-stremiox-token": token },
+    });
+    assert.equal(wrongMethod.status, 405);
+
+    const html = await request(
+      `${base}/?streamingServer=${encodeURIComponent(`${base}/`)}`,
+    );
+    assert.equal(html.status, 200);
+    assert.match(html.text, /\/stremiox\/inject\.css\?stremiox_token=/);
+    assert.match(html.text, /\/stremiox\/inject\.js\?stremiox_token=/);
+    assert.ok(
+      handle.getState().lastRequests.every((entry) => !entry.url.includes("stremiox_token")),
+      "request logs must not leak the control token",
+    );
+  } finally {
+    if (handle) await handle.stop();
+    await stopFakeServer(upstream.server);
+    await rm(root, { recursive: true, force: true }).catch(() => undefined);
+  }
+});
+
+test("rejects a backend target equal to the overlay port", async () => {
+  let overlayPortValue = 0;
+  const overlay = http.createServer((req, res) => {
+    void proxyToBackend(req, res, {
+      resolve: async () => ({ host: "127.0.0.1", port: overlayPortValue }),
+    });
+  });
+  await new Promise<void>((resolve, reject) => {
+    overlay.once("error", reject);
+    overlay.listen(0, "127.0.0.1", resolve);
+  });
+  const address = overlay.address();
+  if (!address || typeof address === "string") throw new Error("No overlay port");
+  overlayPortValue = address.port;
+
+  try {
+    const result = await request(`http://127.0.0.1:${overlayPortValue}/settings`);
+    assert.equal(result.status, 502);
+    assert.equal(JSON.parse(result.text).error, "stremiox-backend-self-loop");
+  } finally {
+    await stopFakeServer(overlay);
+  }
+});
+
+test("allows a distinct loopback alias on the overlay port (Stremio backend)", async () => {
+  const backend = http.createServer((req, res) => {
+    res.writeHead(200, { "content-type": "application/json" });
+    res.end(JSON.stringify({ ok: true, url: req.url }));
+  });
+  await new Promise<void>((resolve, reject) => {
+    backend.once("error", reject);
+    backend.listen(0, "127.0.0.2", resolve);
+  });
+  const address = backend.address();
+  if (!address || typeof address === "string") throw new Error("No backend port");
+  const port = address.port;
+  const overlay = http.createServer((req, res) => {
+    void proxyToBackend(
+      req,
+      res,
+      { resolve: async () => ({ host: "127.0.0.2", port }) },
+      { overlayHost: "127.0.0.1", overlayPort: port },
+    );
+  });
+  await new Promise<void>((resolve, reject) => {
+    overlay.once("error", reject);
+    overlay.listen(port, "127.0.0.1", resolve);
+  });
+
+  try {
+    const result = await request(`http://127.0.0.1:${port}/settings`);
+    assert.equal(result.status, 200);
+    assert.deepEqual(JSON.parse(result.text), { ok: true, url: "/settings" });
+  } finally {
+    await stopFakeServer(overlay);
+    await stopFakeServer(backend);
+  }
+});
+
+test("rejects a same-port loopback target when the overlay binds all interfaces", async () => {
+  let overlayPortValue = 0;
+  const overlay = http.createServer((req, res) => {
+    void proxyToBackend(
+      req,
+      res,
+      { resolve: async () => ({ host: "127.0.0.2", port: overlayPortValue }) },
+      { overlayHost: "0.0.0.0", overlayPort: overlayPortValue },
+    );
+  });
+  await new Promise<void>((resolve, reject) => {
+    overlay.once("error", reject);
+    overlay.listen(0, "127.0.0.1", resolve);
+  });
+  const address = overlay.address();
+  if (!address || typeof address === "string") throw new Error("No overlay port");
+  overlayPortValue = address.port;
+
+  try {
+    const result = await request(`http://127.0.0.1:${overlayPortValue}/settings`);
+    assert.equal(result.status, 502);
+    assert.equal(JSON.parse(result.text).error, "stremiox-backend-self-loop");
+  } finally {
+    await stopFakeServer(overlay);
+  }
+});
+
+test("strips sensitive headers and forwards only safe headers to the backend", async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "stremiox-overlay-headers-test-"));
+  const env: NodeJS.ProcessEnv = { ...process.env, APPDATA: path.join(root, "appdata") };
+  const backend = await startFakeServer((req, res, requests) => {
+    if (req.method === "GET" && req.url === "/") {
+      res.writeHead(302, { location: "/?streamingServer=1" });
+      res.end();
+      return;
+    }
+    requests.push(JSON.stringify({ url: req.url, headers: req.headers }));
+    const body = JSON.stringify({ ok: true });
+    res.writeHead(200, { "content-type": "application/json" });
+    res.end(body);
+  });
+  const backendAddress = backend.server.address();
+  if (!backendAddress || typeof backendAddress === "string") throw new Error("No backend port");
+
+  let handle: OverlayHandle | undefined;
+  try {
+    handle = createOverlayServer({
+      host: "127.0.0.1",
+      port: 0,
+      sourceUrl: "https://app.strem.io/shell-v4.4/",
+      uiBuild: "test",
+      backendPort: backendAddress.port,
+      env,
+      showBadge: false,
+    });
+    await new Promise<void>((resolve, reject) => {
+      handle?.server.once("error", reject);
+      handle?.server.listen(0, "127.0.0.1", resolve);
+    });
+
+    const result = await request(`http://127.0.0.1:${overlayPort(handle)}/echo`, {
+      headers: {
+        cookie: "session=secret",
+        authorization: "Bearer secret",
+        origin: "https://evil.example",
+        referer: "https://evil.example/page",
+        "x-forwarded-for": "203.0.113.9",
+        "x-stremiox-token": "secret",
+        accept: "application/json",
+        "content-type": "text/plain",
+      },
+    });
+    assert.equal(result.status, 200);
+    assert.equal(backend.requests.length, 1);
+    const observed = JSON.parse(backend.requests[0] ?? "{}") as {
+      url: string;
+      headers: Record<string, string>;
+    };
+    assert.equal(observed.url, "/echo");
+    assert.equal(observed.headers.accept, "application/json");
+    assert.equal(observed.headers["content-type"], "text/plain");
+    for (const name of [
+      "cookie",
+      "authorization",
+      "origin",
+      "referer",
+      "x-forwarded-for",
+      "x-stremiox-token",
+    ]) {
+      assert.equal(observed.headers[name], undefined, `${name} must not be forwarded`);
+    }
+  } finally {
+    if (handle) await handle.stop();
+    await stopFakeServer(backend.server);
+    await rm(root, { recursive: true, force: true }).catch(() => undefined);
+  }
+});
+
+test("returns a 502 and closes the response on backend timeout or error", async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "stremiox-overlay-timeout-test-"));
+  const env: NodeJS.ProcessEnv = { ...process.env, APPDATA: path.join(root, "appdata") };
+  const backend = await startFakeServer((req, res) => {
+    if (req.method === "GET" && req.url === "/") {
+      res.writeHead(302, { location: "/?streamingServer=1" });
+      res.end();
+      return;
+    }
+    if (req.url === "/slow") return; // Intentionally never answer.
+    if (req.url === "/fail") {
+      req.socket.destroy();
+      return;
+    }
+    res.writeHead(404);
+    res.end();
+  });
+  const backendAddress = backend.server.address();
+  if (!backendAddress || typeof backendAddress === "string") throw new Error("No backend port");
+
+  let handle: OverlayHandle | undefined;
+  try {
+    handle = createOverlayServer({
+      host: "127.0.0.1",
+      port: 0,
+      sourceUrl: "https://app.strem.io/shell-v4.4/",
+      uiBuild: "test",
+      backendPort: backendAddress.port,
+      env,
+      proxyTimeoutMs: 250,
+      showBadge: false,
+    });
+    await new Promise<void>((resolve, reject) => {
+      handle?.server.once("error", reject);
+      handle?.server.listen(0, "127.0.0.1", resolve);
+    });
+    const base = `http://127.0.0.1:${overlayPort(handle)}`;
+
+    const timedOut = await request(`${base}/slow`);
+    assert.equal(timedOut.status, 502);
+    assert.match(timedOut.text, /timed out/);
+
+    const failed = await request(`${base}/fail`);
+    assert.equal(failed.status, 502);
+    assert.equal(JSON.parse(failed.text).error, "stremiox-backend-unavailable");
+  } finally {
+    if (handle) await handle.stop();
+    await stopFakeServer(backend.server);
+    await rm(root, { recursive: true, force: true }).catch(() => undefined);
+  }
+});
+
+test("validates the backend signature and coalesces concurrent detection", async () => {
+  const stremio = await startFakeServer((req, res, requests) => {
+    requests.push(req.url ?? "/");
+    res.writeHead(302, { location: "/?streamingServer=http%3A%2F%2F127.0.0.1%3A11470%2F" });
+    res.end();
+  });
+  const ordinary = await startFakeServer((req, res) => {
+    res.writeHead(200, { "content-type": "application/json" });
+    res.end("{}");
+  });
+  const stremioAddress = stremio.server.address();
+  const ordinaryAddress = ordinary.server.address();
+  if (!stremioAddress || typeof stremioAddress === "string") throw new Error("No stremio port");
+  if (!ordinaryAddress || typeof ordinaryAddress === "string") throw new Error("No ordinary port");
+
+  try {
+    const resolver = createBackendResolver(stremioAddress.port, { cacheMs: 5000 });
+    const [first, second] = await Promise.all([resolver.resolve(), resolver.resolve()]);
+    assert.deepEqual(first, { host: "127.0.0.1", port: stremioAddress.port });
+    assert.deepEqual(second, first);
+    assert.equal(stremio.requests.filter((entry) => entry === "/").length, 1);
+
+    const invalidResolver = createBackendResolver(ordinaryAddress.port, { cacheMs: 5000 });
+    assert.equal(await invalidResolver.resolve(), undefined);
+  } finally {
+    await stopFakeServer(stremio.server);
+    await stopFakeServer(ordinary.server);
+  }
+});
+
+test("enforces asset hash, byte limits, quota and single-flight fetches", async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "stremiox-overlay-cache-test-"));
+  const env: NodeJS.ProcessEnv = {
+    ...process.env,
+    APPDATA: path.join(root, "appdata"),
+    STREMIOX_OVERLAY_ASSET_MAX_BYTES: "64",
+    STREMIOX_OVERLAY_CACHE_MAX_BYTES: "32",
+  };
+  const upstream = await startFakeServer((req, res, requests) => {
+    requests.push(req.url ?? "/");
+    if (req.url === "/shell-v4.4/images/a.png") {
+      res.writeHead(200, { "content-type": "image/png" });
+      res.end(Buffer.from("A".repeat(32)));
+      return;
+    }
+    if (req.url === "/shell-v4.4/images/b.png") {
+      res.writeHead(200, { "content-type": "image/png" });
+      res.end(Buffer.from("B".repeat(32)));
+      return;
+    }
+    if (req.url === "/shell-v4.4/images/c.png") {
+      res.writeHead(200, { "content-type": "image/png" });
+      res.end(Buffer.from("C".repeat(32)));
+      return;
+    }
+    if (req.url === "/shell-v4.4/blob.js?ver=test") {
+      res.writeHead(200, { "content-type": "application/javascript" });
+      res.end(Buffer.from("X".repeat(100)));
+      return;
+    }
+    res.writeHead(404);
+    res.end();
+  });
+  const sourceUrl = `${upstream.url}/shell-v4.4/`;
+
+  try {
+    assert.equal(isPinnedAssetRequest(classifyAsset("/blob.js?ver=d81e11", "d81e11")!), true);
+    assert.equal(isPinnedAssetRequest(classifyAsset("/blob.js?ver=test", "test")!), false);
+
+    const assetA = classifyAsset("/images/a.png", "test")!;
+    const assetB = classifyAsset("/images/b.png", "test")!;
+    const assetC = classifyAsset("/images/c.png", "test")!;
+    const first = await getOrFetchAsset(sourceUrl, assetA, env);
+    assert.equal(first.fromCache, false);
+    assert.equal(await verifyCachedAsset(assetA.cacheKey, env), true);
+
+    const cacheDirectory = getOverlayCacheDirectory(env);
+    await writeFile(path.join(cacheDirectory, `${assetA.cacheKey}.bin`), "corrupt");
+    assert.equal(await verifyCachedAsset(assetA.cacheKey, env), false);
+    const repaired = await getOrFetchAsset(sourceUrl, assetA, env);
+    assert.equal(repaired.fromCache, false);
+    assert.equal(await verifyCachedAsset(assetA.cacheKey, env), true);
+
+    const [concurrentOne, concurrentTwo] = await Promise.all([
+      getOrFetchAsset(sourceUrl, assetC, env),
+      getOrFetchAsset(sourceUrl, assetC, env),
+    ]);
+    assert.equal(concurrentOne.fromCache, false);
+    assert.equal(concurrentTwo.fromCache, false);
+    assert.equal(
+      upstream.requests.filter((entry) => entry === "/shell-v4.4/images/c.png").length,
+      1,
+    );
+
+    await assert.rejects(
+      () => getOrFetchAsset(sourceUrl, classifyAsset("/blob.js?ver=test", "test")!, env),
+      /size limit/,
+    );
+
+    const second = await getOrFetchAsset(sourceUrl, assetB, env);
+    assert.equal(second.fromCache, false);
+    assert.equal(await verifyCachedAsset(assetA.cacheKey, env), false, "oldest entry is evicted");
+    assert.equal(await verifyCachedAsset(assetB.cacheKey, env), true);
+  } finally {
+    await stopFakeServer(upstream.server);
+    await rm(root, { recursive: true, force: true }).catch(() => undefined);
   }
 });

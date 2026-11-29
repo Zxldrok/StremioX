@@ -3,10 +3,15 @@ import net from "node:net";
 
 const CANDIDATE_PORTS = [11471, 11472, 11473, 11474] as const;
 const ALIAS_HOST = "127.0.0.2";
+const DEFAULT_CACHE_MS = 1000;
 
 export interface BackendTarget {
   host: string;
   port: number;
+}
+
+export interface BackendResolverOptions {
+  cacheMs?: number;
 }
 
 export function isValidBackendPort(port: number): boolean {
@@ -82,38 +87,51 @@ export interface BackendResolver {
   resolve: () => Promise<BackendTarget | undefined>;
 }
 
-export function createBackendResolver(configuredPort: number | null): BackendResolver {
-  let cachedTarget: BackendTarget | undefined;
-  let cachedAt = 0;
+export function createBackendResolver(
+  configuredPort: number | null,
+  options: BackendResolverOptions = {},
+): BackendResolver {
+  const cacheMs = options.cacheMs ?? DEFAULT_CACHE_MS;
+  let cached:
+    | { target: BackendTarget | undefined; at: number }
+    | undefined;
+  let pending: Promise<BackendTarget | undefined> | undefined;
+
+  async function detect(): Promise<BackendTarget | undefined> {
+    if (configuredPort !== null) {
+      if (!isValidBackendPort(configuredPort)) return undefined;
+      const target: BackendTarget = { host: "127.0.0.1", port: configuredPort };
+      if (!(await canConnect(target))) return undefined;
+      // Explicitly configured ports must still prove they are the Stremio server.
+      if (!(await looksLikeStremioServer(target))) return undefined;
+      return target;
+    }
+
+    for (const target of autoCandidates()) {
+      if (!(await canConnect(target))) continue;
+      if (!(await looksLikeStremioServer(target))) continue;
+      return target;
+    }
+    return undefined;
+  }
 
   return {
-    async resolve(): Promise<BackendTarget | undefined> {
+    resolve(): Promise<BackendTarget | undefined> {
       const now = Date.now();
-      if (cachedTarget !== undefined && now - cachedAt < 1000) return cachedTarget;
-
-      if (configuredPort !== null) {
-        if (!isValidBackendPort(configuredPort)) {
-          cachedTarget = undefined;
-          cachedAt = now;
-          return undefined;
-        }
-        const target: BackendTarget = { host: "127.0.0.1", port: configuredPort };
-        cachedTarget = (await canConnect(target)) ? target : undefined;
-        cachedAt = now;
-        return cachedTarget;
+      if (cached !== undefined && now - cached.at < cacheMs) {
+        return Promise.resolve(cached.target);
       }
+      if (pending !== undefined) return pending;
 
-      for (const target of autoCandidates()) {
-        if (!(await canConnect(target))) continue;
-        if (!(await looksLikeStremioServer(target))) continue;
-        cachedTarget = target;
-        cachedAt = now;
-        return target;
-      }
-
-      cachedTarget = undefined;
-      cachedAt = now;
-      return undefined;
+      pending = detect()
+        .then((target) => {
+          cached = { target, at: Date.now() };
+          return target;
+        })
+        .finally(() => {
+          pending = undefined;
+        });
+      return pending;
     },
   };
 }

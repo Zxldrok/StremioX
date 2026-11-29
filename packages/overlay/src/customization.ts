@@ -1,7 +1,10 @@
+import { stat } from "node:fs/promises";
 import { isFile, readTextFile } from "@stremiox/core";
 import { composeEnabledExtensions } from "@stremiox/extensions";
 import { composeEnabledThemeCss } from "@stremiox/themes";
 import { getCustomCssPath, getCustomJsPath } from "./paths.js";
+
+const MAX_CUSTOMIZATION_BYTES = 1024 * 1024;
 
 const BADGE_CSS = `
 /* StremioX overlay marker. Override with custom.css to hide or restyle. */
@@ -21,11 +24,15 @@ html[data-stremiox-overlay="1"] #stremiox-badge {
 }
 `;
 
-const BADGE_JS = `
+function badgeJs(token: string | undefined): string {
+  const beacon = token
+    ? `/stremiox/rendered?marker=overlay-js&stremiox_token=${encodeURIComponent(token)}`
+    : "/stremiox/rendered?marker=overlay-js";
+  return `
 (function () {
   document.documentElement.setAttribute('data-stremiox-overlay', '1');
   try {
-    fetch('/stremiox/rendered?marker=overlay-js', { cache: 'no-store' });
+    fetch(${JSON.stringify(beacon)}, { cache: 'no-store' });
   } catch (error) {}
   document.addEventListener('DOMContentLoaded', function () {
     if (document.getElementById('stremiox-badge')) return;
@@ -36,14 +43,25 @@ const BADGE_JS = `
   });
 })();
 `;
+}
+
+/** U+2028/U+2029 terminate JS string literals in older engines. */
+function escapeLineSeparators(text: string): string {
+  return text.replace(/\u2028/g, "\\u2028").replace(/\u2029/g, "\\u2029");
+}
 
 async function readOptionalFile(target: string): Promise<string> {
   if (!(await isFile(target))) return "";
-  const contents = await readTextFile(target);
-  if (contents.length > 1024 * 1024) {
+  // Check the on-disk byte count before loading the whole file into memory.
+  const info = await stat(target);
+  if (info.size > MAX_CUSTOMIZATION_BYTES) {
     throw new Error(`StremioX customization file is too large: ${target}`);
   }
-  return `\n/* ${target} */\n${contents}\n`;
+  const contents = await readTextFile(target);
+  if (Buffer.byteLength(contents, "utf8") > MAX_CUSTOMIZATION_BYTES) {
+    throw new Error(`StremioX customization file is too large: ${target}`);
+  }
+  return `\n/* ${escapeLineSeparators(target)} */\n${contents}\n`;
 }
 
 export interface CustomizationAssets {
@@ -52,16 +70,19 @@ export interface CustomizationAssets {
 }
 
 function cssComment(text: string): string {
-  return `\n/* StremioX customization issues: ${text.replace(/\*\//g, "* /")} */\n`;
+  return `\n/* StremioX customization issues: ${escapeLineSeparators(text).replace(/\*\//g, "* /")} */\n`;
 }
 
 function jsComment(text: string): string {
-  return `\n// StremioX customization issues: ${text.replace(/[\r\n]+/g, " ").replace(/\*\//g, "* /")}\n`;
+  return `\n// StremioX customization issues: ${escapeLineSeparators(text)
+    .replace(/[\r\n]+/g, " ")
+    .replace(/\*\//g, "* /")}\n`;
 }
 
 export async function loadCustomization(
   env: NodeJS.ProcessEnv,
   showBadge: boolean,
+  token?: string,
 ): Promise<CustomizationAssets> {
   const [themes, extensions, customCss, customJs] = await Promise.all([
     composeEnabledThemeCss(env),
@@ -74,6 +95,6 @@ export async function loadCustomization(
   const jsIssueComment = issues.length > 0 ? jsComment(issues.join("; ")) : "";
   return {
     css: `/* StremioX generated overlay CSS */\n${showBadge ? BADGE_CSS : ""}${issueComment}${themes.css}${extensions.css}${customCss}`,
-    js: `/* StremioX generated overlay JS */\n${showBadge ? BADGE_JS : ""}${jsIssueComment}${extensions.js}${customJs}`,
+    js: `/* StremioX generated overlay JS */\n${showBadge ? badgeJs(token) : ""}${jsIssueComment}${extensions.js}${customJs}`,
   };
 }

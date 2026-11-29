@@ -16,6 +16,7 @@
     "test": "pnpm -r run test",
     "cli": "pnpm --filter @stremiox/cli exec tsx src/index.ts",
     "validate:webui": "node tools/validate-webui.mjs",
+    "prevalidate:overlay": "pnpm build",
     "validate:overlay": "node tools/validate-overlay.mjs"
   },
   "devDependencies": {

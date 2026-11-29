@@ -1,4 +1,5 @@
 import { execFile, spawn } from "node:child_process";
+import { randomBytes } from "node:crypto";
 import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -11,9 +12,12 @@ import {
 } from "../packages/overlay/dist/index.js";
 
 const execFileAsync = promisify(execFile);
+// STREMIO_EXE is intentionally honored so capture never assumes the default install path.
 const DEFAULT_EXE =
   process.env.STREMIO_EXE ??
   "C:\\Users\\Adrien\\AppData\\Local\\Programs\\LNV\\Stremio-4\\stremio.exe";
+const EXECUTABLE_NAME = path.basename(DEFAULT_EXE).toLowerCase();
+const CONTROL_TOKEN = randomBytes(24).toString("hex");
 const CAPTURE_PATH =
   process.env.STREMIOX_CAPTURE_PATH ??
   path.resolve("docs/screenshots/phase8-overlay.png");
@@ -30,10 +34,10 @@ async function isStremioRunning() {
   try {
     const { stdout } = await execFileAsync(
       "tasklist.exe",
-      ["/FI", "IMAGENAME eq stremio.exe", "/NH", "/FO", "CSV"],
+      ["/FI", `IMAGENAME eq ${EXECUTABLE_NAME}`, "/NH", "/FO", "CSV"],
       { windowsHide: true },
     );
-    return stdout.toLowerCase().includes('"stremio.exe"');
+    return stdout.toLowerCase().includes(`"${EXECUTABLE_NAME}"`);
   } catch {
     return false;
   }
@@ -177,6 +181,7 @@ html[data-stremiox-overlay="1"] #stremiox-badge {
       uiBuild: DEFAULT_UI_BUILD,
       backendPort: null,
       env,
+      token: CONTROL_TOKEN,
       showBadge: true,
     });
     await new Promise((resolve, reject) => {

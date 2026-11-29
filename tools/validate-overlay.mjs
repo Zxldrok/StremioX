@@ -1,4 +1,5 @@
 import { execFile, spawn } from "node:child_process";
+import { randomBytes } from "node:crypto";
 import { mkdir, mkdtemp, rm, stat } from "node:fs/promises";
 import net from "node:net";
 import os from "node:os";
@@ -12,9 +13,12 @@ import {
 } from "../packages/overlay/dist/index.js";
 
 const execFileAsync = promisify(execFile);
+// STREMIO_EXE is intentionally honored so validation never assumes the default install path.
 const DEFAULT_EXE =
   process.env.STREMIO_EXE ??
   "C:\\Users\\Adrien\\AppData\\Local\\Programs\\LNV\\Stremio-4\\stremio.exe";
+const EXECUTABLE_NAME = path.basename(DEFAULT_EXE).toLowerCase();
+const CONTROL_TOKEN = randomBytes(24).toString("hex");
 const TIMEOUT_MS = Number(process.env.STREMIOX_OVERLAY_TIMEOUT ?? 60000);
 const PORT = DEFAULT_OVERLAY_PORT;
 const URL = `http://127.0.0.1:${PORT}/`;
@@ -28,10 +32,10 @@ async function isStremioRunning() {
   try {
     const { stdout } = await execFileAsync(
       "tasklist.exe",
-      ["/FI", "IMAGENAME eq stremio.exe", "/NH", "/FO", "CSV"],
+      ["/FI", `IMAGENAME eq ${EXECUTABLE_NAME}`, "/NH", "/FO", "CSV"],
       { windowsHide: true },
     );
-    return stdout.toLowerCase().includes('"stremio.exe"');
+    return stdout.toLowerCase().includes(`"${EXECUTABLE_NAME}"`);
   } catch {
     return false;
   }
@@ -114,6 +118,7 @@ async function main() {
     stderrTail: "",
     messages: [],
     checks: {},
+    healthTokenOk: false,
     backendProbe: {},
     proxyChecks: {},
     listeningSockets: [],
@@ -169,12 +174,20 @@ async function main() {
       uiBuild: DEFAULT_UI_BUILD,
       backendPort: null,
       env,
+      token: CONTROL_TOKEN,
       showBadge: true,
     });
     await new Promise((resolve, reject) => {
       handle.server.once("error", reject);
       handle.server.listen(PORT, "127.0.0.1", resolve);
     });
+
+    const healthResponse = await fetch(`${URL}stremiox/health`, {
+      headers: { "x-stremiox-token": CONTROL_TOKEN },
+      signal: AbortSignal.timeout(5000),
+    });
+    result.healthTokenOk = healthResponse.status === 200;
+    if (!result.healthTokenOk) throw new Error("Token-authenticated health check failed");
 
     const patchedUrl = `${URL}?streamingServer=${encodeURIComponent(URL)}`;
     const patchedResponse = await fetch(patchedUrl, { signal: AbortSignal.timeout(45000) });
@@ -261,7 +274,7 @@ async function main() {
 
     try {
       const settingsResponse = await fetch(`${URL}settings`, {
-        signal: AbortSignal.timeout(5000),
+        signal: AbortSignal.timeout(20000),
       });
       result.proxyChecks = {
         settingsStatus: settingsResponse.status,
@@ -312,6 +325,8 @@ async function main() {
       checks.injectedCssRequested,
       checks.injectedJsRequested,
       checks.injectionReported,
+      checks.backendDetected,
+      checks.proxyUsed,
       checks.proxySettingsOk,
     ];
     if (coreChecks.every(Boolean)) {
@@ -329,7 +344,14 @@ async function main() {
       await terminateTree(child);
       await delay(750);
     }
-    if (handle) await handle.stop();
+    if (handle) {
+      await fetch(`${URL}stremiox/shutdown`, {
+        method: "POST",
+        headers: { "x-stremiox-token": CONTROL_TOKEN },
+        signal: AbortSignal.timeout(3000),
+      }).catch(() => undefined);
+      await handle.stop();
+    }
     if (tempRoot) {
       try {
         await removeDirectoryWithRetries(tempRoot);
