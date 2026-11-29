@@ -38,5 +38,8 @@ jobs:
       - name: Test
         run: pnpm test
 
+      - name: Verify signed catalog
+        run: pnpm validate:catalog
+
       - name: Verify release archive
         run: pnpm release:pack

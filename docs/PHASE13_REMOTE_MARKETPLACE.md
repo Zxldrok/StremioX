@@ -162,6 +162,7 @@ The private signing key is kept outside the repository and is never committed. `
 
 - `pnpm build`, `pnpm typecheck` and `pnpm test` pass; current totals are recorded in `docs/STATUS.md`.
 - `pnpm validate:catalog` reports one valid `community-2026` signature, one entry and one verified remote file set.
+- `.gitattributes` marks `marketplace/community/**` as `-text`, so Windows checkouts do not convert the signed artifacts to CRLF and change their hashes. CI runs `pnpm validate:catalog` on every push and pull request to catch byte drift directly.
 - `packages/marketplace/test/remote.test.ts` covers key pinning, signature threshold, wrong-key rejection, tamper detection, multi-source priority, cached fallback on network failure, source removal, local-only defaults, remote install/update provenance, and the bundled catalog.
 - CLI smoke tests with isolated `APPDATA`, `LOCALAPPDATA`, `USERPROFILE`, `TEMP` and `TMP` verified `--help`, `marketplace overview --json`, `sources add-default --confirm --json`, `sources list --json` and `browse --scope local --json` without contacting a catalog URL.
 - No real Stremio installation file, shortcut, credential, account, library or user `PATH` was modified.
